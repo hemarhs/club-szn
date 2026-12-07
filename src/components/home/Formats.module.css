@@ -1,0 +1,127 @@
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line-strong);
+}
+.row {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line-strong);
+}
+.link {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: clamp(16px, 3vw, 48px);
+  padding: clamp(22px, 3.4vw, 40px) clamp(0px, 1vw, 16px);
+  transition: color 0.6s var(--ease), padding 0.6s var(--ease);
+}
+.row::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--chrome);
+  background-size: 200% 100%;
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.7s var(--ease);
+}
+.row:hover::before,
+.row:focus-within::before {
+  transform: scaleY(1);
+}
+.row:hover .link,
+.row:focus-within .link {
+  color: var(--ink);
+  padding-left: clamp(12px, 2vw, 32px);
+}
+.num {
+  font-family: var(--font-display);
+  font-stretch: 75%;
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  color: var(--lavender);
+  transition: color 0.6s;
+}
+.row:hover .num {
+  color: var(--ink);
+}
+.name {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 62%;
+  text-transform: uppercase;
+  font-size: clamp(2.6rem, 7.4vw, 7rem);
+  line-height: 0.86;
+}
+.name em {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  text-transform: none;
+}
+.desc {
+  display: none;
+  max-width: 30ch;
+  font-size: 0.95rem;
+  color: var(--text-2);
+  transition: color 0.6s;
+}
+.row:hover .desc {
+  color: rgba(11, 10, 9, 0.75);
+}
+@media (min-width: 900px) {
+  .desc {
+    display: block;
+  }
+}
+.arrow {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  display: none;
+  place-items: center;
+  transition: transform 0.6s var(--ease);
+}
+.arrow svg {
+  width: 18px;
+  height: 18px;
+}
+.row:hover .arrow {
+  transform: rotate(-45deg);
+}
+@media (min-width: 640px) {
+  .arrow {
+    display: grid;
+  }
+}
+.link {
+  grid-template-columns: auto 1fr;
+}
+@media (min-width: 640px) {
+  .link {
+    grid-template-columns: auto 1fr auto;
+  }
+}
+@media (min-width: 900px) {
+  .link {
+    grid-template-columns: 60px 1fr minmax(0, 30ch) auto;
+  }
+}
+/* floating preview that follows the cursor */
+.preview {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  width: 240px;
+  aspect-ratio: 4 / 5;
+  border-radius: 0;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+}

@@ -1,0 +1,118 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: rgba(5, 4, 7, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px var(--gutter);
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.close {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  transition: border-color 0.3s, transform 0.5s var(--ease);
+}
+.close:hover {
+  border-color: var(--lavender);
+  transform: rotate(90deg);
+}
+.close svg {
+  width: 18px;
+  height: 18px;
+}
+.stage {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.item {
+  position: absolute;
+  inset: 0 clamp(8px, 7vw, 110px);
+  display: grid;
+  place-items: center;
+}
+.frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.img {
+  object-fit: contain;
+}
+.video {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  background: #000;
+  border-radius: var(--radius);
+}
+.phBox {
+  position: relative;
+  width: min(100%, 560px);
+  aspect-ratio: 4 / 5;
+  max-height: 100%;
+}
+.nav {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 2;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(7, 6, 9, 0.5);
+  border: 1px solid var(--line-strong);
+  transition: border-color 0.3s;
+}
+.nav:hover {
+  border-color: var(--lavender);
+}
+.nav svg {
+  width: 18px;
+  height: 18px;
+}
+.prev {
+  left: clamp(8px, 2vw, 28px);
+}
+.next {
+  right: clamp(8px, 2vw, 28px);
+}
+@media (max-width: 640px) {
+  .nav {
+    display: none;
+  }
+}
+.caption {
+  padding: 16px var(--gutter) max(20px, env(safe-area-inset-bottom));
+  text-align: center;
+  color: var(--text-2);
+  font-size: 0.95rem;
+  min-height: 56px;
+}
+.hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}

@@ -1,0 +1,126 @@
+.intro {
+  position: relative;
+  min-height: min(92svh, 980px);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding-top: calc(var(--header-h) + 4px);
+  padding-bottom: clamp(48px, 6vw, 88px);
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--void);
+}
+.field {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.9;
+  -webkit-mask: linear-gradient(180deg, #000 30%, transparent 100%);
+  mask: linear-gradient(180deg, #000 30%, transparent 100%);
+}
+.rail {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.rail b {
+  font-weight: 500;
+  color: var(--lavender);
+  margin-right: 8px;
+}
+.railMid {
+  display: none;
+}
+@media (min-width: 760px) {
+  .railMid {
+    display: inline;
+  }
+}
+.intro > :global(.container):last-child {
+  align-self: end;
+}
+.title {
+  margin-top: clamp(80px, 14vh, 180px);
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-stretch: 62%;
+  text-transform: uppercase;
+  font-size: clamp(4.4rem, 15.5vw, 16.5rem);
+  line-height: 0.8;
+  letter-spacing: -0.02em;
+}
+.title :global(.serif-i),
+.title em {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: -0.04em;
+  font-size: 1.06em;
+}
+.bottom {
+  display: grid;
+  gap: 28px;
+  margin-top: clamp(32px, 5vw, 64px);
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 900px) {
+  .bottom {
+    grid-template-columns: 1fr minmax(300px, 460px);
+    align-items: start;
+  }
+}
+.scrollCue {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.scrollCue span {
+  position: relative;
+  width: 48px;
+  height: 1px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+.scrollCue span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--lavender);
+  animation: cue 2.4s var(--ease-in-out) infinite;
+}
+@keyframes cue {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (min-width: 900px) {
+  .scrollCue {
+    display: inline-flex;
+  }
+}
+.aside {
+  display: grid;
+  gap: 24px;
+  justify-items: start;
+}
+.lede {
+  font-size: clamp(1.05rem, 1.3vw, 1.2rem);
+  line-height: 1.55;
+  color: var(--text-2);
+}

@@ -1,0 +1,50 @@
+.band {
+  position: relative;
+  overflow: hidden;
+  padding-block: clamp(40px, 6vw, 90px);
+  display: grid;
+  gap: 0.5vw;
+}
+.row {
+  display: flex;
+  width: max-content;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-stretch: 62%;
+  text-transform: uppercase;
+  font-size: clamp(4.4rem, 15vw, 16rem);
+  line-height: 0.86;
+  letter-spacing: -0.015em;
+  will-change: transform;
+}
+.row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding-right: 0.25em;
+}
+.row i {
+  font-style: normal;
+  font-size: 0.22em;
+  color: var(--violet-hi);
+}
+.solid {
+  color: var(--text);
+}
+.outline {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(203, 186, 247, 0.45);
+}
+.serif {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: -0.03em;
+  background: var(--chrome);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}

@@ -1,0 +1,103 @@
+.grid {
+  display: grid;
+  gap: clamp(14px, 2vw, 28px);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+}
+.reel {
+  display: grid;
+  gap: 12px;
+}
+.embed {
+  position: relative;
+  min-height: 520px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--charcoal);
+}
+.embed :global(.instagram-media) {
+  margin: 0 !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  border-radius: var(--radius) !important;
+}
+.embed iframe {
+  border-radius: var(--radius) !important;
+}
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.fallback {
+  position: relative;
+  aspect-ratio: 9 / 16;
+  max-height: 640px;
+  width: 100%;
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 24px;
+  background:
+    radial-gradient(100% 70% at 50% 0%, rgba(214, 176, 106, 0.14), transparent 60%),
+    linear-gradient(170deg, var(--charcoal), #080706 80%);
+}
+.thumb {
+  object-fit: cover;
+  z-index: 0;
+}
+.fallback::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 30%, rgba(7, 6, 9, 0.9));
+}
+.fbBody {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.fbTitle {
+  font-family: var(--font-serif);
+  font-size: 1.9rem;
+  line-height: 1.05;
+}
+.fbNote {
+  font-size: 0.9rem;
+  color: var(--text-2);
+}
+.igMark {
+  position: absolute;
+  top: 22px;
+  left: 22px;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  color: var(--text-2);
+}
+.open {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.open:hover {
+  color: var(--lavender);
+}
+.open svg {
+  width: 14px;
+  height: 14px;
+}

@@ -1,0 +1,50 @@
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  pointer-events: none;
+  background: var(--void);
+  transform-origin: top;
+  animation: lift 0.95s var(--ease-in-out) 0.05s both;
+}
+.curtain span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--violet-hi), transparent);
+}
+@keyframes lift {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0);
+  }
+}
+.page {
+  animation: settle 1.1s var(--ease) 0.25s both;
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+:global(.intro-playing) .curtain {
+  animation: none;
+  transform: scaleY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .curtain {
+    display: none;
+  }
+  .page {
+    animation: none;
+  }
+}

@@ -1,0 +1,345 @@
+.header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 120;
+  height: var(--header-h);
+  transition:
+    transform 0.7s var(--ease),
+    background-color 0.6s var(--ease),
+    border-color 0.6s var(--ease),
+    backdrop-filter 0.6s;
+  border-bottom: 1px solid transparent;
+}
+.scrolled {
+  background: rgba(8, 7, 11, 0.62);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border-bottom-color: var(--line);
+}
+.hidden {
+  transform: translateY(-100%);
+}
+.open {
+  background: transparent;
+}
+.inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  position: relative;
+  z-index: 2;
+}
+.word {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.word b {
+  font-weight: 800;
+}
+
+/* Rolling label */
+.roll {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  line-height: 1.2;
+}
+.roll > span {
+  display: inline-block;
+  transition: transform 0.55s var(--ease);
+}
+.roll::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0;
+  top: 100%;
+  transition: transform 0.55s var(--ease);
+  color: var(--lavender);
+}
+a:hover > .roll > span,
+a:hover > .roll::after {
+  transform: translateY(-100%);
+}
+
+.nav {
+  display: none;
+}
+.nav ul {
+  display: flex;
+  gap: clamp(20px, 2.4vw, 40px);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.navLink {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding-block: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  transition: color 0.4s;
+}
+.navLink sup {
+  font-size: 8px;
+  color: var(--text-3);
+  line-height: 1;
+}
+.navLink:hover,
+.active {
+  color: var(--text);
+}
+.dot {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 4px;
+  height: 4px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: var(--lavender);
+  box-shadow: 0 0 10px var(--violet-hi);
+}
+
+.right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  z-index: 2;
+}
+.ig {
+  width: 42px;
+  height: 42px;
+  display: none;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  transition: background-color 0.4s, border-color 0.4s, color 0.4s;
+}
+.ig svg {
+  width: 16px;
+  height: 16px;
+}
+.ig:hover {
+  background: var(--text);
+  color: var(--ink);
+  border-color: var(--text);
+}
+.cta {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 18px 0 20px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: background-color 0.4s;
+}
+.cta .roll::after {
+  color: var(--violet);
+}
+.cta svg {
+  width: 14px;
+  height: 14px;
+}
+
+.menuBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 4px 0 16px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.burger {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+}
+.burger span {
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  height: 1px;
+  background: currentColor;
+  transition: transform 0.6s var(--ease);
+}
+.burger span:first-child {
+  transform: translateY(-3px);
+}
+.burger span:last-child {
+  transform: translateY(3px);
+}
+.open .burger span:first-child {
+  transform: rotate(45deg);
+}
+.open .burger span:last-child {
+  transform: rotate(-45deg);
+}
+
+@media (min-width: 1000px) {
+  .nav {
+    display: block;
+  }
+  .ig {
+    display: grid;
+  }
+  .cta {
+    display: inline-flex;
+  }
+  .menuBtn {
+    display: none;
+  }
+}
+
+/* ---------- Full-screen menu ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  background: var(--void);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: calc(var(--header-h) + 18px) var(--gutter) max(24px, env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+.ovGlow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 45% at 85% 0%, rgba(138, 92, 246, 0.35), transparent 70%),
+    radial-gradient(70% 50% at 0% 100%, rgba(58, 31, 122, 0.5), transparent 70%);
+}
+.ovTop {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.mNav {
+  position: relative;
+  align-self: center;
+}
+.mList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mItem {
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+}
+.mLink {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 6px 0 2px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 62%;
+  font-size: clamp(3.4rem, 15vw, 6rem);
+  line-height: 0.95;
+  text-transform: uppercase;
+  color: var(--text-2);
+  transition: color 0.4s, transform 0.6s var(--ease);
+}
+.mLink small {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-stretch: 100%;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--text-3);
+  transform: translateY(-1.6em);
+}
+.mLink em {
+  margin-left: auto;
+  font-family: var(--font-serif);
+  font-stretch: 100%;
+  font-weight: 400;
+  text-transform: none;
+  font-size: 0.38em;
+  color: var(--lavender);
+}
+.mLink:hover,
+.mActive {
+  color: var(--text);
+}
+.mLink:hover {
+  transform: translateX(10px);
+}
+.mFoot {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 16px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.mFoot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+.mFoot svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* The current page's label stays put — no roll, no half-state */
+.active > .roll > span,
+.active > .roll::after {
+  transition: none;
+  transform: none !important;
+}
+@media (hover: none) {
+  a:hover > .roll > span,
+  a:hover > .roll::after {
+    transform: none;
+  }
+}

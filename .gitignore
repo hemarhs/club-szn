@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+*.tsbuildinfo
+next-env.d.ts
+.env*.local
+.DS_Store
+
+# env files (keep .env.example)
+.env
+.env.*
+!.env.example

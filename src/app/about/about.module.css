@@ -1,0 +1,219 @@
+.big {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 62%;
+  text-transform: uppercase;
+  font-size: clamp(3rem, 7.6vw, 7.8rem);
+  line-height: 0.84;
+  letter-spacing: -0.015em;
+}
+.big em {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+}
+
+/* Full-bleed image */
+.bleed {
+  position: relative;
+}
+.bleedFrame {
+  position: relative;
+  height: min(86svh, 56vw);
+  min-height: 360px;
+  overflow: hidden;
+}
+.bleedCap {
+  display: flex;
+  justify-content: space-between;
+  padding-block: 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.split {
+  display: grid;
+  gap: 28px;
+}
+@media (min-width: 980px) {
+  .split {
+    grid-template-columns: 1fr 3fr;
+    gap: 48px;
+  }
+  .label {
+    padding-top: 1.4rem;
+  }
+}
+.cols {
+  margin-top: 40px;
+  max-width: none;
+}
+@media (min-width: 900px) {
+  .cols {
+    column-count: 2;
+    column-gap: 40px;
+  }
+  .cols p {
+    break-inside: avoid;
+  }
+}
+
+/* Values on paper */
+.valuesHead {
+  display: grid;
+  gap: 18px;
+  margin-bottom: clamp(40px, 5vw, 72px);
+}
+.valueList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line-strong);
+}
+.value {
+  display: grid;
+  gap: 10px 32px;
+  padding: clamp(22px, 3vw, 36px) 0;
+  border-bottom: 1px solid var(--line-strong);
+}
+@media (min-width: 860px) {
+  .value {
+    grid-template-columns: 90px 1fr minmax(0, 420px);
+    align-items: baseline;
+  }
+}
+.vNum {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+.value h3 {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-stretch: 62%;
+  text-transform: uppercase;
+  font-size: clamp(2.6rem, 6vw, 5.6rem);
+  line-height: 0.86;
+  transition: transform 0.7s var(--ease);
+}
+.value:hover h3 {
+  transform: translateX(14px);
+}
+.value p {
+  color: var(--text-2);
+}
+
+/* Community */
+.community {
+  display: grid;
+  gap: clamp(40px, 6vw, 96px);
+}
+@media (min-width: 980px) {
+  .community {
+    grid-template-columns: 5fr 7fr;
+    align-items: center;
+  }
+}
+.portraitFrame {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+}
+.figcap {
+  margin-top: 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.communityText {
+  display: grid;
+  gap: 28px;
+}
+
+/* Vision */
+.vision {
+  text-align: center;
+  background:
+    radial-gradient(50% 60% at 50% 50%, rgba(58, 31, 122, 0.4), transparent 70%),
+    var(--void);
+}
+.visionQuote {
+  margin: 32px auto 0;
+  max-width: 16ch;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-stretch: 62%;
+  text-transform: uppercase;
+  font-size: clamp(3rem, 8.4vw, 8.6rem);
+  line-height: 0.86;
+  letter-spacing: -0.015em;
+}
+.visionQuote em {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  text-transform: none;
+  background: var(--chrome);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-right: 0.06em;
+}
+.visionText {
+  margin: 36px auto 0;
+  max-width: 52ch;
+  color: var(--text-2);
+  font-size: 1.08rem;
+}
+
+/* Reasons */
+.reasons {
+  display: grid;
+  border-top: 1px solid var(--line-strong);
+}
+@media (min-width: 760px) {
+  .reasons {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.reason {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 32px 0;
+  border-bottom: 1px solid var(--line);
+}
+@media (min-width: 760px) {
+  .reason {
+    padding: 40px 40px 40px 0;
+  }
+  .reason:nth-child(even) {
+    padding-left: 40px;
+    border-left: 1px solid var(--line);
+  }
+}
+.reason h3 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(1.8rem, 2.8vw, 2.6rem);
+  line-height: 1.05;
+}
+.reason p {
+  color: var(--text-2);
+  max-width: 44ch;
+}
+.closing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: clamp(48px, 6vw, 80px);
+}

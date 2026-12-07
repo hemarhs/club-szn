@@ -1,0 +1,61 @@
+.nav {
+  position: sticky;
+  top: 14px;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  padding-inline: var(--gutter);
+  margin-block: -27px;
+  pointer-events: none;
+}
+.pill {
+  pointer-events: auto;
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(14, 12, 19, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+.pill::-webkit-scrollbar {
+  display: none;
+}
+.pill a {
+  position: relative;
+  flex: none;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  transition: color 0.4s;
+}
+.pill a:hover,
+.pill a.on {
+  color: var(--ink);
+}
+.pill a:hover:not(.on) {
+  color: var(--text);
+}
+.ind {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--text);
+}
+.lbl {
+  position: relative;
+}
+.lbl sup {
+  margin-left: 3px;
+  font-size: 8px;
+  opacity: 0.6;
+}

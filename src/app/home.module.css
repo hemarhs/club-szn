@@ -1,0 +1,387 @@
+/* ---------- Shared section headings ---------- */
+.secHead {
+  display: grid;
+  gap: 18px;
+}
+.secTitle {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 62%;
+  text-transform: uppercase;
+  font-size: clamp(3rem, 8.6vw, 8.8rem);
+  line-height: 0.84;
+  letter-spacing: -0.015em;
+}
+.secTitle em {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: -0.03em;
+  color: var(--lavender);
+}
+
+.featured {
+  overflow: hidden;
+}
+
+/* =========================================================
+   02 — About: an editorial spread on paper
+   ========================================================= */
+.about {
+  position: relative;
+  padding-block: clamp(28px, 4vw, 48px) clamp(96px, 12vw, 180px);
+  overflow: hidden;
+}
+.rail {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-strong);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.railMid {
+  display: none;
+}
+@media (min-width: 760px) {
+  .railMid {
+    display: inline;
+  }
+}
+
+.aboutTitle {
+  display: grid;
+  margin-top: clamp(48px, 7vw, 110px);
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-stretch: 62%;
+  text-transform: uppercase;
+  font-size: clamp(4.2rem, 14.5vw, 15rem);
+  line-height: 0.8;
+  letter-spacing: -0.02em;
+}
+.aLine {
+  display: block;
+}
+.aIndent {
+  padding-left: 22%;
+}
+.aSerif {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: -0.035em;
+  font-size: 0.72em;
+  line-height: 1;
+  padding-left: 8%;
+  color: var(--accent);
+}
+@media (max-width: 699px) {
+  .aIndent {
+    padding-left: 12%;
+  }
+  .aSerif {
+    padding-left: 0;
+    font-size: 0.6em;
+    margin-top: 0.1em;
+  }
+}
+
+.aboutGrid {
+  display: grid;
+  gap: 40px;
+  margin-top: clamp(56px, 8vw, 120px);
+}
+.frame {
+  position: relative;
+  overflow: hidden;
+  background: var(--charcoal);
+}
+.aboutGrid figcaption {
+  margin-top: 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.figA .frame {
+  aspect-ratio: 4 / 5;
+}
+.figB .frame {
+  aspect-ratio: 5 / 4;
+}
+.figB {
+  width: 70%;
+  justify-self: end;
+  margin-top: -90px;
+  position: relative;
+  z-index: 2;
+}
+.aboutText {
+  display: grid;
+  gap: 28px;
+  justify-items: start;
+}
+.standfirst {
+  font-family: var(--font-serif);
+  font-size: clamp(1.7rem, 2.8vw, 2.6rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.cols {
+  max-width: none;
+}
+.quote {
+  display: grid;
+  gap: 18px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line-strong);
+}
+.quote blockquote {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 62%;
+  text-transform: uppercase;
+  font-size: clamp(2.2rem, 4.8vw, 4.6rem);
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+}
+.quote em {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  text-transform: none;
+  color: var(--accent);
+}
+
+@media (min-width: 980px) {
+  .aboutGrid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: clamp(16px, 2vw, 32px);
+    row-gap: 0;
+  }
+  .figA {
+    grid-column: 1 / span 5;
+    grid-row: 1 / span 2;
+  }
+  .aboutText {
+    grid-column: 7 / span 6;
+    grid-row: 1;
+    align-self: start;
+  }
+  .cols {
+    column-count: 2;
+    column-gap: 32px;
+  }
+  .cols p {
+    break-inside: avoid;
+  }
+  .figB {
+    grid-column: 8 / span 5;
+    grid-row: 2;
+    width: auto;
+    margin-top: 72px;
+    align-self: start;
+  }
+  .quote {
+    grid-column: 2 / span 10;
+    grid-row: 3;
+    margin-top: clamp(80px, 9vw, 140px);
+  }
+}
+
+.pillars {
+  list-style: none;
+  margin: clamp(72px, 9vw, 140px) 0 0;
+  padding: 0;
+  display: grid;
+  border-top: 1px solid var(--line-strong);
+}
+@media (min-width: 860px) {
+  .pillars {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.pillar {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 28px 0 32px;
+  border-bottom: 1px solid var(--line-strong);
+}
+@media (min-width: 860px) {
+  .pillar {
+    padding: 32px 32px 8px;
+    border-bottom: 0;
+    border-left: 1px solid var(--line-strong);
+  }
+  .pillar:first-child {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+.pNum {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 62%;
+  font-size: clamp(3rem, 5vw, 4.6rem);
+  line-height: 0.8;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--text-3);
+}
+.pillar h3 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 75%;
+  text-transform: uppercase;
+  font-size: 1.5rem;
+  letter-spacing: 0.01em;
+}
+.pillar p {
+  color: var(--text-2);
+  max-width: 36ch;
+}
+
+/* =========================================================
+   03 — Statement
+   ========================================================= */
+.statementSec {
+  background:
+    radial-gradient(50% 60% at 85% 30%, rgba(58, 31, 122, 0.35), transparent 70%),
+    var(--bg);
+}
+.statement {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 62%;
+  text-transform: uppercase;
+  font-size: clamp(2.8rem, 7.4vw, 7.6rem);
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+  max-width: 17ch;
+}
+
+/* =========================================================
+   04 — Formats
+   ========================================================= */
+.formats .secHead {
+  margin-bottom: clamp(40px, 5vw, 72px);
+}
+
+/* =========================================================
+   06 — Memories
+   ========================================================= */
+.memories {
+  background: linear-gradient(180deg, var(--bg), var(--bg-2));
+}
+.memHead {
+  display: grid;
+  gap: 28px;
+  margin-bottom: clamp(40px, 5vw, 72px);
+}
+@media (min-width: 900px) {
+  .memHead {
+    grid-template-columns: 1fr minmax(260px, 340px);
+    align-items: end;
+  }
+}
+.memAside {
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+}
+
+/* =========================================================
+   Closing
+   ========================================================= */
+.cta {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding-block: clamp(120px, 16vw, 240px) clamp(96px, 12vw, 180px);
+  background: var(--void);
+}
+.ctaField {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.85;
+  -webkit-mask: linear-gradient(180deg, transparent, #000 25%, #000 70%, transparent);
+  mask: linear-gradient(180deg, transparent, #000 25%, #000 70%, transparent);
+}
+.ctaInner {
+  display: grid;
+  gap: clamp(28px, 4vw, 48px);
+}
+.ctaTitle {
+  display: grid;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-stretch: 62%;
+  text-transform: uppercase;
+  font-size: clamp(4.4rem, 15.5vw, 17rem);
+  line-height: 0.8;
+  letter-spacing: -0.02em;
+}
+.cLine {
+  display: block;
+}
+.cLine:nth-child(3) {
+  text-align: right;
+}
+.cSerif {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: -0.04em;
+  font-size: 1.08em;
+  line-height: 0.86;
+  padding-left: 12%;
+}
+/* the chrome fill goes on the innermost (animated) word spans */
+.cSerif span span span {
+  background: var(--chrome);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-right: 0.08em;
+  animation: sheen 10s var(--ease-in-out) infinite alternate;
+}
+.ctaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 28px 40px;
+  padding-top: clamp(24px, 3vw, 40px);
+  border-top: 1px solid var(--line);
+}
+.igRound {
+  color: var(--lavender);
+}
+.ctaText {
+  display: grid;
+  gap: 24px;
+  max-width: 520px;
+}
+.ctaText p {
+  color: var(--text-2);
+  font-size: 1.05rem;
+}
+.ctaText b {
+  color: var(--text);
+  font-weight: 500;
+}
+.ctaBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}

@@ -1,0 +1,52 @@
+.empty {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: clamp(32px, 5vw, 72px);
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line);
+  background:
+    radial-gradient(60% 120% at 100% 0%, rgba(58, 31, 122, 0.35), transparent 70%),
+    var(--bg-2);
+}
+.beam {
+  position: absolute;
+  right: 12%;
+  top: -40%;
+  width: 40%;
+  height: 200%;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(169, 139, 255, 0.2), transparent 70%);
+  clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%);
+  filter: blur(16px);
+  rotate: 14deg;
+}
+.mark {
+  position: absolute;
+  right: -0.06em;
+  bottom: -0.22em;
+  z-index: -1;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(8rem, 22vw, 20rem);
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(203, 186, 247, 0.14);
+  pointer-events: none;
+}
+.body {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+  max-width: 640px;
+}
+.title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.9rem, 3.4vw, 3rem);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+}
+.text {
+  color: var(--text-2);
+  max-width: 52ch;
+}
