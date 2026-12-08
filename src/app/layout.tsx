@@ -1,11 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Instrument_Serif, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Archivo, Instrument_Serif, JetBrains_Mono, Instrument_Sans } from "next/font/google";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { site } from "@/data/site";
 import { findAsset } from "@/lib/media";
 import { SmoothScroll } from "@/components/fx/SmoothScroll";
-import { Cursor } from "@/components/fx/Cursor";
 import { Preloader } from "@/components/fx/Preloader";
 import "./globals.css";
 
@@ -27,7 +26,7 @@ const arch = Archivo({
   display: "swap",
 });
 
-const sans = Space_Grotesk({
+const sans = Instrument_Sans({
   subsets: ["latin"],
   variable: "--font-space",
   display: "swap",
@@ -83,7 +82,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="main">{children}</main>
         <Footer logoSrc={logoSrc} />
         <Preloader />
-        <Cursor />
         <SmoothScroll />
       </body>
     </html>

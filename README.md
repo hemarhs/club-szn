@@ -192,12 +192,12 @@ Design tokens (colours, type scale, spacing, buttons) are in `src/app/globals.cs
   SZN. accent (used with intent, not everywhere), warm white and muted grey for type.
   Each event can carry its own accent: Diwali SZN uses a warm "diya" ember tone.
 * Type (all via `next/font`): Archivo, condensed and heavy, for display headlines;
-  Space Grotesk for body; Instrument Serif italic for editorial accents; JetBrains
+  Instrument Sans for body; Instrument Serif italic for editorial accents; JetBrains
   Mono for small labels, captions and indices.
 * Motion: Framer Motion for reveals, the carousel and scroll-driven sections, and
   [Lenis](https://github.com/darkroomengineering/lenis) for smooth scrolling on desktop.
-  Everything respects `prefers-reduced-motion` (no intro, no smooth scroll, no custom
-  cursor, static lighting).
+  Everything respects `prefers-reduced-motion` (no intro, no smooth scroll, static
+  lighting). The normal system cursor is used everywhere.
 * Atmosphere: `src/components/fx/LightField.tsx` draws abstract stage lighting on a
   canvas. It is decoration only and never stands in for event photography.
 * First visit: a short opening sequence plays once per browser session

@@ -5,7 +5,7 @@
    Accent     : metallic violet (from the SZN. identity),
                 soft lavender highlights — used with intent
    Type       : Archivo (display, condensed ⇄ extended)
-                Space Grotesk (body)
+                Instrument Sans (body)
                 Instrument Serif italic (editorial accent)
                 JetBrains Mono (labels, captions, indices)
    ========================================================= */
@@ -687,14 +687,3 @@ blockquote {
   to { background-position: -250% 0; }
 }
 
-/* ---------- Custom cursor: hide the native one only where ours is active ---------- */
-html.has-cursor,
-html.has-cursor a,
-html.has-cursor button {
-  cursor: none;
-}
-html.has-cursor input,
-html.has-cursor textarea,
-html.has-cursor select {
-  cursor: auto;
-}
