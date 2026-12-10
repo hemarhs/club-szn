@@ -3,7 +3,7 @@ import { PageIntro } from "@/components/ui/PageIntro";
 import { Reveal } from "@/components/ui/Reveal";
 import { EventIndex } from "@/components/events/EventIndex";
 import { EmptyState } from "@/components/gallery/EmptyState";
-import { getPastEvents, getUpcomingEvents } from "@/data/events";
+import { getPastEvents, getUpcomingEvents } from "@/server/catalog";
 import { toCardData } from "@/lib/eventCards";
 import s from "./events.module.css";
 
@@ -14,9 +14,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/events" },
 };
 
-export default function EventsPage() {
-  const upcoming = getUpcomingEvents().map((e) => toCardData(e, "poster"));
-  const past = getPastEvents().map((e) => toCardData(e));
+
+// Reads the live event catalogue (database) on every request.
+export const dynamic = "force-dynamic";
+
+export default async function EventsPage() {
+  const upcoming = (await getUpcomingEvents()).map((e) => toCardData(e, "poster"));
+  const past = (await getPastEvents()).map((e) => toCardData(e));
 
   return (
     <>

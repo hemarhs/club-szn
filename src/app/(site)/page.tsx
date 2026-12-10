@@ -12,7 +12,7 @@ import { LightField } from "@/components/fx/LightField";
 import { RoundBadge } from "@/components/ui/RoundButton";
 import { SmartImage } from "@/components/ui/Media";
 import { ArrowRight, ArrowUpRight, Instagram } from "@/components/ui/Icons";
-import { getEvent, getFeaturedEvents, getPastEvents } from "@/data/events";
+import { getEvent, getFeaturedEvents, getPastEvents } from "@/server/catalog";
 import { site } from "@/data/site";
 import { findAsset, resolveEvent, resolveImage } from "@/lib/media";
 import { formatEventDate } from "@/lib/format";
@@ -21,12 +21,16 @@ import type { MediaItem, Resolved } from "@/lib/types";
 import { GALLERY_PATTERN } from "@/lib/gallery";
 import s from "./home.module.css";
 
-export default function HomePage() {
-  const featured = getFeaturedEvents().map((e) => toCardData(e));
-  const diwaliRaw = getEvent("diwali-szn");
+
+// Reads the live event catalogue (database) on every request.
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const featured = (await getFeaturedEvents()).map((e) => toCardData(e));
+  const diwaliRaw = await getEvent("diwali-szn");
   const diwali = diwaliRaw ? resolveEvent(diwaliRaw) : null;
 
-  const past = getPastEvents().map(resolveEvent);
+  const past = (await getPastEvents()).map(resolveEvent);
   const memories: Resolved<MediaItem>[] = [];
   for (const ev of past) {
     const imgs = [...ev.gallery.images].sort((a, b) => Number(b.available) - Number(a.available));

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { events, getEvent } from "@/data/events";
+import { getEvents, getEvent } from "@/server/catalog";
 import { site } from "@/data/site";
 import { resolveEvent, eventVisual } from "@/lib/media";
 import { eventPlace, formatEventDate } from "@/lib/format";
@@ -23,15 +23,12 @@ import s from "./detail.module.css";
 
 type Params = { params: Promise<{ slug: string }> };
 
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return events.map((e) => ({ slug: e.slug }));
-}
+// Reads the live event catalogue (database) on every request.
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const event = getEvent(slug);
+  const event = await getEvent(slug);
   if (!event) return {};
   const r = resolveEvent(event);
   const visual = eventVisual(r);
@@ -53,7 +50,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function EventPage({ params }: Params) {
   const { slug } = await params;
-  const raw = getEvent(slug);
+  const raw = await getEvent(slug);
   if (!raw) notFound();
   const event = resolveEvent(raw);
   const isPast = event.status === "past";
@@ -62,7 +59,7 @@ export default async function EventPage({ params }: Params) {
   const hasMemories = images.length + videos.length + reels.length > 0;
   const mediaPreview: Resolved<MediaItem>[] = [...images].sort((a, b) => Number(b.available) - Number(a.available)).slice(0, 6);
   const dateLabel = formatEventDate(event);
-  const others = events.filter((e) => e.slug !== slug).slice(0, 2).map((e) => toCardData(e));
+  const others = (await getEvents()).filter((e) => e.slug !== slug).slice(0, 2).map((e) => toCardData(e));
 
   // Structured data for search engines
   const jsonLd = {

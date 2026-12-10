@@ -28,6 +28,14 @@ export interface TicketTier {
   description?: string;
   /** Number of people admitted per pass (couple = 2, group = n) */
   admits?: number;
+  /** Seats left right now (database-backed events only) */
+  available?: number;
+}
+
+export interface BookingField {
+  key: string;
+  label: string;
+  required?: boolean;
 }
 
 export interface BookingConfig {
@@ -36,6 +44,14 @@ export interface BookingConfig {
   /** Optional external link (e.g. a ticketing partner) once one exists */
   externalUrl?: string;
   note?: string;
+  /** True when this event is served from the database and online payment is configured */
+  live?: boolean;
+  /** ISO timestamps (database-backed events) */
+  opensAt?: string | null;
+  closesAt?: string | null;
+  maxPerBooking?: number;
+  extraFields?: BookingField[];
+  rules?: string[];
 }
 
 /* ---- Future records (not persisted anywhere yet) ---- */

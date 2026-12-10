@@ -30,7 +30,8 @@ function exists(publicPath: string) {
 /** Returns the real public path (trying sibling extensions) or null. */
 export function findAsset(src: string | undefined | null, kind: "image" | "video" = "image") {
   if (!src) return null;
-  if (/^https?:\/\//.test(src)) return src;
+  // Remote files (Supabase Storage) and the dev storage route are served as-is.
+  if (/^https?:\/\//.test(src) || src.startsWith("/api/media/")) return src;
   const key = `${kind}:${src}`;
   if (process.env.NODE_ENV === "production" && cache.has(key)) return cache.get(key)!;
 

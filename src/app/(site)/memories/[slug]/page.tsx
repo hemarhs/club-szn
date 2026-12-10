@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { events, getEvent } from "@/data/events";
+import { getEvent } from "@/server/catalog";
 import { site } from "@/data/site";
 import { eventVisual, resolveEvent } from "@/lib/media";
 import { eventPlace, formatEventDate } from "@/lib/format";
@@ -19,15 +19,12 @@ import s from "../memories.module.css";
 
 type Params = { params: Promise<{ slug: string }> };
 
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return events.filter((e) => e.status === "past").map((e) => ({ slug: e.slug }));
-}
+// Reads the live event catalogue (database) on every request.
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const event = getEvent(slug);
+  const event = await getEvent(slug);
   if (!event) return {};
   const visual = eventVisual(resolveEvent(event));
   const images = visual?.available ? [{ url: visual.src, alt: visual.alt }] : undefined;
@@ -44,7 +41,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function GalleryPage({ params }: Params) {
   const { slug } = await params;
-  const raw = getEvent(slug);
+  const raw = await getEvent(slug);
   if (!raw || raw.status !== "past") notFound();
   const event = resolveEvent(raw);
   const tone = slug.includes("diwali") ? "warm" : "neutral";

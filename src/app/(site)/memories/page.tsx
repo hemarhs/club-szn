@@ -6,7 +6,7 @@ import { GalleryGrid } from "@/components/gallery/GalleryGrid";
 import { PREVIEW_PATTERN } from "@/lib/gallery";
 import { EmptyState } from "@/components/gallery/EmptyState";
 import { ArrowRight } from "@/components/ui/Icons";
-import { getPastEvents } from "@/data/events";
+import { getPastEvents } from "@/server/catalog";
 import { resolveEvent } from "@/lib/media";
 import { eventPlace, formatEventDate } from "@/lib/format";
 import type { MediaItem, Resolved } from "@/lib/types";
@@ -19,8 +19,12 @@ export const metadata: Metadata = {
   alternates: { canonical: "/memories" },
 };
 
-export default function MemoriesPage() {
-  const past = getPastEvents().map(resolveEvent);
+
+// Reads the live event catalogue (database) on every request.
+export const dynamic = "force-dynamic";
+
+export default async function MemoriesPage() {
+  const past = (await getPastEvents()).map(resolveEvent);
 
   return (
     <>
