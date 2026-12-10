@@ -2,16 +2,12 @@ import { NextResponse } from "next/server";
 import { authorize } from "@/server/auth";
 import { toResult } from "@/server/errors";
 import { IMAGE_MAX_BYTES, newObjectPath, publicUrl, putObject, sniffImage } from "@/server/storage";
-import type { Permission } from "@/lib/permissions";
+import { UPLOAD_FOLDERS as FOLDERS } from "./folders";
 
-const FOLDERS: Record<string, Permission> = {
-  events: "events.manage",
-  gallery: "gallery.manage",
-  merchant: "settings.manage",
-  brand: "settings.manage",
-};
+/** Server-side upload kept for small files and scripts; the admin UI uploads directly to storage (see ./sign). */
+const SERVER_MAX_BYTES = 4 * 1024 * 1024;
 
-/** Admin image upload (posters, covers, gallery photos, merchant QR). Images only, ≤ 8 MB, type checked from file bytes. */
+/** Admin image upload through the server. Images only, type checked from file bytes. */
 export async function POST(req: Request) {
   try {
     const form = await req.formData();
@@ -21,7 +17,7 @@ export async function POST(req: Request) {
     await authorize(perm);
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) return NextResponse.json({ ok: false, error: "Choose an image." }, { status: 400 });
-    if (file.size > IMAGE_MAX_BYTES) return NextResponse.json({ ok: false, error: "Images must be 8 MB or smaller." }, { status: 413 });
+    if (file.size > Math.min(IMAGE_MAX_BYTES, SERVER_MAX_BYTES)) return NextResponse.json({ ok: false, error: "Images must be 4 MB or smaller here." }, { status: 413 });
     const buf = Buffer.from(await file.arrayBuffer());
     const kind = sniffImage(buf);
     if (!kind) return NextResponse.json({ ok: false, error: "Use a JPG, PNG, WebP or AVIF image." }, { status: 415 });

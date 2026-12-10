@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ACCEPT_IMAGES, uploadDirect } from "./directUpload";
 import s from "./admin.module.css";
 
 /**
@@ -32,26 +33,19 @@ export function ImageUpload({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [pct, setPct] = useState(0);
+
   async function upload(file: File) {
     setError(null);
-    if (file.size > 8 * 1024 * 1024) {
-      setError("Images must be 8 MB or smaller.");
-      return;
-    }
     setBusy(true);
-    const fd = new FormData();
-    fd.set("file", file);
-    fd.set("folder", folder);
+    setPct(0);
     try {
-      const res = await fetch("/api/admin/uploads", { method: "POST", body: fd });
-      const data = (await res.json()) as { ok: boolean; url?: string; path?: string; error?: string };
-      if (!data.ok) setError(data.error ?? "Upload failed.");
-      else {
-        setUrl(data.url!);
-        setPath(data.path!);
-      }
-    } catch {
-      setError("Upload failed. Check your connection.");
+      const r = await uploadDirect(file, folder, setPct);
+      if (r.kind !== "image") throw new Error("Choose an image.");
+      setUrl(r.url);
+      setPath(r.path);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed.");
     } finally {
       setBusy(false);
     }
@@ -69,7 +63,7 @@ export function ImageUpload({
           <input
             className={s.input}
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/avif"
+            accept={ACCEPT_IMAGES}
             disabled={busy}
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -90,7 +84,7 @@ export function ImageUpload({
             />
           )}
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            {busy && <span className={s.help}>Uploading…</span>}
+            {busy && <span className={s.help}>Uploading… {pct}%</span>}
             {url && !busy && (
               <button type="button" className={`${s.btn} ${s.sm} ${s.ghost}`} onClick={() => (setUrl(""), setPath(""))}>
                 Remove

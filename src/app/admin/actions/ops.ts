@@ -119,3 +119,21 @@ export async function updateMediaAction(fd: FormData): Promise<ActionResult<null
     return null;
   });
 }
+
+/** Publishes every draft photo/video of one event in one go. */
+export async function publishAllMediaAction(fd: FormData): Promise<ActionResult<null>> {
+  return run(async () => {
+    const admin = await authorize("gallery.manage");
+    const eventId = uuid.parse(fd.get("event_id"));
+    const sql = db();
+    await sql.begin(async (tx) => {
+      const rows = await tx<{ id: string }[]>`
+        update event_media set status = 'published', updated_at = now()
+         where event_id = ${eventId} and status = 'draft' returning id`;
+      if (!rows.length) throw new UserError("There are no drafts to publish.", "invalid-state");
+      await audit(tx, admin, { action: "gallery.publish_all", entityType: "event", entityId: eventId, summary: `${rows.length} item(s) published` });
+    });
+    revalidatePath("/", "layout");
+    return null;
+  }, "All drafts are published.");
+}
