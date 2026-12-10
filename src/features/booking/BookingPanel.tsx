@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { site } from "@/data/site";
 import { ArrowRight, ArrowUpRight, Instagram } from "@/components/ui/Icons";
-import { bookingProvider } from "./provider";
 import type { BookingConfig, TicketTier } from "./types";
+import { TicketSelector } from "./TicketSelector";
+import { WaitlistForm } from "./WaitlistForm";
 import s from "./BookingPanel.module.css";
 
 interface Props {
@@ -34,10 +35,9 @@ function Tiers({ tiers }: { tiers: TicketTier[] }) {
 /**
  * The event page's call-to-action area.
  *
- * Booking is NOT live: there is no payment gateway and no booking is ever
- * created here. When a provider is implemented in ./provider.ts and an
- * event's `booking.mode` is "tickets" or "waitlist", this is the component
- * to extend (e.g. render a <TicketSelector/> that calls bookingProvider).
+ * Booking goes live only when the event is in the database with booking mode
+ * "tickets" AND a Super Admin has configured the merchant UPI details
+ * (booking.live). Otherwise it honestly says registration isn't open.
  */
 export function BookingPanel({ eventSlug, eventTitle, booking, hasMemories }: Props) {
   const ig = site.social.instagram;
@@ -65,7 +65,40 @@ export function BookingPanel({ eventSlug, eventTitle, booking, hasMemories }: Pr
     );
   }
 
-  const live = bookingProvider.configured && (booking.mode === "tickets" || booking.mode === "waitlist");
+  if (booking.mode === "tickets" && booking.live) {
+    return (
+      <aside className={s.panel} aria-label="Book tickets" id="book">
+        <div className={s.stub} aria-hidden>
+          <span>Admit one</span>
+          <span>{eventTitle}</span>
+        </div>
+        <p className={s.status}>Passes</p>
+        <p className={s.title}>Get your pass.</p>
+        <TicketSelector eventSlug={eventSlug} booking={booking} />
+        <p className={s.note}>
+          Pay by UPI to CLUB SZN&apos;s official merchant QR. Your booking is confirmed and tickets are issued only after our team
+          verifies the payment.
+        </p>
+      </aside>
+    );
+  }
+
+  if (booking.mode === "waitlist" && booking.tiers !== undefined && booking.live !== undefined) {
+    // Database-backed event collecting a waitlist.
+    return (
+      <aside className={s.panel} aria-label="Waitlist" id="book">
+        <div className={s.stub} aria-hidden>
+          <span>Waitlist</span>
+          <span>{eventTitle}</span>
+        </div>
+        <p className={s.status}>Waitlist</p>
+        <p className={s.title}>Be first in line.</p>
+        {booking.tiers.length > 0 && <Tiers tiers={booking.tiers} />}
+        <WaitlistForm eventSlug={eventSlug} />
+        <p className={s.note}>Joining the waitlist doesn&apos;t reserve a ticket. We&apos;ll contact you when passes are available.</p>
+      </aside>
+    );
+  }
 
   return (
     <aside className={s.panel} aria-label="Registration" data-booking-slot={eventSlug}>
@@ -76,7 +109,7 @@ export function BookingPanel({ eventSlug, eventTitle, booking, hasMemories }: Pr
       <p className={s.status}>
         {booking.mode === "waitlist" ? "Waitlist" : booking.mode === "tickets" ? "Passes" : "Registration"}
       </p>
-      <p className={s.title}>{live ? "Get your pass." : "Registration opens soon."}</p>
+      <p className={s.title}>Registration opens soon.</p>
 
       {booking.tiers && booking.tiers.length > 0 && <Tiers tiers={booking.tiers} />}
 

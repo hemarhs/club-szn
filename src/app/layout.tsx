@@ -1,15 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Instrument_Serif, JetBrains_Mono, Instrument_Sans } from "next/font/google";
-import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
 import { site } from "@/data/site";
-import { findAsset } from "@/lib/media";
-import { SmoothScroll } from "@/components/fx/SmoothScroll";
-import { Preloader } from "@/components/fx/Preloader";
 import "./globals.css";
-
-// Decides before first paint whether the opening sequence plays (once per session).
-const introScript = `try{var d=document.documentElement;if(!sessionStorage.getItem("szn-intro")&&!matchMedia("(prefers-reduced-motion: reduce)").matches){d.classList.add("intro-playing")}}catch(e){}`;
 
 const serif = Instrument_Serif({
   subsets: ["latin"],
@@ -67,23 +59,14 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
+/**
+ * Bare document shell shared by the public site (app/(site)) and the admin
+ * dashboard (app/admin). Each has its own layout with its own chrome.
+ */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const logoSrc = findAsset(site.assets.logo);
   return (
     <html lang="en-IN" className={`${serif.variable} ${sans.variable} ${arch.variable} ${mono.variable}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: introScript }} />
-      </head>
-      <body>
-        <a href="#main" className="skip-link">
-          Skip to content
-        </a>
-        <Header logoSrc={logoSrc} />
-        <main id="main">{children}</main>
-        <Footer logoSrc={logoSrc} />
-        <Preloader />
-        <SmoothScroll />
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

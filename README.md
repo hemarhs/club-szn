@@ -33,6 +33,22 @@ Optional settings: copy `.env.example` to `.env.local` and fill in
 
 ---
 
+## Booking, UPI payments and admin dashboard
+
+The site now includes ticket booking with manual UPI verification and an admin dashboard
+at `/admin` (events, bookings, payment verification, tickets and check-in, customers,
+waitlist, gallery, notifications, settings, activity log). It needs a Supabase database
+and a few environment variables. **Read [docs/ADMIN_SETUP.md](docs/ADMIN_SETUP.md)**.
+
+Without `DATABASE_URL` the public site still works and reads events from
+`src/data/events.ts`; once the database is connected, events and galleries are managed
+from the admin instead.
+
+Extra scripts: `npm run db:migrate`, `npm run admin:create`, `npm run typecheck`,
+`npm run test:e2e`.
+
+---
+
 ## Pages
 
 | Route | What it is |

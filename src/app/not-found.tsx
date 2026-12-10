@@ -1,8 +1,16 @@
 import Link from "next/link";
 import { ArrowRight } from "@/components/ui/Icons";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
+import { site } from "@/data/site";
+import { findAsset } from "@/lib/media";
 
 export default function NotFound() {
+  const logoSrc = findAsset(site.assets.logo);
   return (
+    <>
+    <Header logoSrc={logoSrc} />
+    <main id="main">
     <section
       className="container"
       style={{ minHeight: "88svh", display: "grid", alignContent: "center", gap: 28, paddingTop: "var(--header-h)" }}
@@ -21,5 +29,8 @@ export default function NotFound() {
         </Link>
       </div>
     </section>
+    </main>
+    <Footer logoSrc={logoSrc} />
+    </>
   );
 }

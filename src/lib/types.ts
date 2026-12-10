@@ -34,6 +34,8 @@ export interface InstagramReelItem {
 export type EventStatus = "upcoming" | "past";
 
 export interface EventItem {
+  /** Database id (database-backed events only) */
+  id?: string;
   slug: string;
   title: string;
   status: EventStatus;
