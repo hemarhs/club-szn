@@ -1,6 +1,6 @@
 import "server-only";
 import { AuthError } from "./auth";
-import { NotConfiguredError } from "./db";
+import { NotConfiguredError, describeDbFailure } from "./db";
 
 /** An error whose message is safe to show to the person who caused it. */
 export class UserError extends Error {
@@ -40,6 +40,11 @@ export function toResult(e: unknown): ActionResult<never> {
     const fields: Record<string, string> = {};
     for (const i of issues) fields[String(i.path[0] ?? "form")] ??= i.message;
     return { ok: false, error: issues[0]?.message ?? "Check the highlighted fields.", code: "validation", fields };
+  }
+  const db = describeDbFailure(e);
+  if (db) {
+    console.error(`[db] ${db.reason}. ${db.help}`, e);
+    return { ok: false, error: `The site can't reach its database (${db.reason}). Please try again shortly.`, code: "db-unavailable" };
   }
   console.error("[action] unexpected error", e);
   return { ok: false, error: "Something went wrong on our side. Nothing was changed. Please try again.", code: "server" };

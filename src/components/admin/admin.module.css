@@ -1134,6 +1134,10 @@ input[type="file"].input {
 }
 
 /* ---------- auth screens ---------- */
+.shell.auth {
+  /* sign-in pages have no sidebar: one centred column at every width */
+  grid-template-columns: minmax(0, 1fr);
+}
 .auth {
   min-height: 100svh;
   display: grid;

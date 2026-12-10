@@ -237,7 +237,17 @@ E2E_ADMIN_EMAIL=owner@test.local E2E_ADMIN_PASSWORD=choose-one npm run test:e2e
 
 ---
 
-## 7. Known limitations (first version)
+## 7. Troubleshooting
+
+**Sign-in shows "can't reach its database", or hangs.** Run `npm run db:check` on your PC with the same `DATABASE_URL`. It tells you whether:
+- the host is wrong (use the **Transaction pooler** URL on port 6543, not `db.….supabase.co`);
+- the password is wrong (a password with symbols like `@ # / ?` breaks the URL; reset it to letters and numbers);
+- the tables are missing (run `npm run db:migrate`);
+- there's no admin yet (run `npm run admin:create`).
+
+After changing a variable in Vercel, redeploy.
+
+## 8. Known limitations (first version)
 
 - **Payment confirmation is manual.** No gateway is connected, and nothing is auto-verified. The payment module (`src/server/bookings.ts`) keeps verification in one function (`verifyPayment`). A gateway webhook (for example Razorpay) can call it later instead of an admin.
 - **WhatsApp isn't connected.** Messages are logged as skipped.
