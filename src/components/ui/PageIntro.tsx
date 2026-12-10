@@ -36,12 +36,16 @@ export function PageIntro({ eyebrow, title, lede, children, id = "page-title", i
         </Reveal>
         {(lede || children) && (
           <div className={s.bottom}>
-            <span className={s.scrollCue} aria-hidden>
-              <span /> Scroll
-            </span>
-            <Reveal className={s.aside} delay={0.2}>
-              {lede && <p className={s.lede}>{lede}</p>}
+            {lede && (
+              <Reveal className={s.ledeCol} delay={0.15}>
+                <p className={s.lede}>{lede}</p>
+              </Reveal>
+            )}
+            <Reveal className={s.aside} delay={0.25}>
               {children}
+              <span className={s.scrollCue} aria-hidden>
+                <span /> Scroll
+              </span>
             </Reveal>
           </div>
         )}

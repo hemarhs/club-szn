@@ -58,12 +58,13 @@
   font-weight: 900;
   font-stretch: 62%;
   text-transform: uppercase;
-  font-size: clamp(4rem, 11vw, 11rem);
+  font-size: clamp(3rem, 8vw, 8rem);
   line-height: 0.8;
   letter-spacing: -0.02em;
 }
 .chapterTitle em,
 .coverTitle em {
+  padding-right: 0.1em;
   font-family: var(--font-serif);
   font-weight: 400;
   font-style: italic;
@@ -165,7 +166,7 @@
   font-weight: 900;
   font-stretch: 62%;
   text-transform: uppercase;
-  font-size: min(19vw, 27vh, 21rem);
+  font-size: min(12.5vw, 19vh, 12.5rem);
   line-height: 0.78;
   letter-spacing: -0.02em;
 }
@@ -321,7 +322,7 @@
   font-weight: 900;
   font-stretch: 62%;
   text-transform: uppercase;
-  font-size: clamp(3.4rem, 10vw, 10rem);
+  font-size: clamp(3rem, 7.2vw, 7.4rem);
   line-height: 0.82;
   letter-spacing: -0.02em;
 }
@@ -346,4 +347,10 @@
 }
 .closingSec .closing {
   margin-top: 0;
+}
+
+@media (max-width: 700px) {
+  .coverTitle {
+    font-size: 17vw;
+  }
 }

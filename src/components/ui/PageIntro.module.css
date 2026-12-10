@@ -46,13 +46,13 @@
   align-self: end;
 }
 .title {
-  margin-top: clamp(80px, 14vh, 180px);
+  margin-top: clamp(56px, 10vh, 128px);
   font-family: var(--font-display);
   font-weight: 900;
   font-stretch: 62%;
   text-transform: uppercase;
-  font-size: clamp(4.4rem, 15.5vw, 16.5rem);
-  line-height: 0.8;
+  font-size: clamp(3.4rem, 9.6vw, 10rem);
+  line-height: 0.86;
   letter-spacing: -0.02em;
 }
 .title :global(.serif-i),
@@ -61,8 +61,11 @@
   font-weight: 400;
   font-style: italic;
   text-transform: none;
-  letter-spacing: -0.04em;
-  font-size: 1.06em;
+  letter-spacing: -0.03em;
+  font-size: 1.04em;
+  padding-right: 0.12em;
+  margin-right: -0.06em;
+  white-space: nowrap;
 }
 .bottom {
   display: grid;
@@ -73,8 +76,9 @@
 }
 @media (min-width: 900px) {
   .bottom {
-    grid-template-columns: 1fr minmax(300px, 460px);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: 48px;
   }
 }
 .scrollCue {
@@ -114,10 +118,19 @@
     display: inline-flex;
   }
 }
+.ledeCol {
+  max-width: 46ch;
+}
 .aside {
   display: grid;
   gap: 24px;
   justify-items: start;
+}
+@media (min-width: 900px) {
+  .aside {
+    justify-items: end;
+    text-align: right;
+  }
 }
 .lede {
   font-size: clamp(1.05rem, 1.3vw, 1.2rem);

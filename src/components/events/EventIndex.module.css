@@ -57,7 +57,7 @@
   font-weight: 900;
   font-stretch: 62%;
   text-transform: uppercase;
-  font-size: clamp(3.6rem, 11vw, 11rem);
+  font-size: clamp(3rem, 8vw, 8rem);
   line-height: 0.8;
   letter-spacing: -0.02em;
   transition: transform 0.8s var(--ease);

@@ -75,7 +75,7 @@
   font-weight: 900;
   font-stretch: 62%;
   text-transform: uppercase;
-  font-size: clamp(5rem, 18.5vw, 22rem);
+  font-size: clamp(4rem, 12vw, 13rem);
   line-height: 0.8;
   letter-spacing: -0.02em;
   pointer-events: none;
