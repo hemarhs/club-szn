@@ -38,7 +38,7 @@
   font-weight: 800;
   font-stretch: 62%;
   text-transform: uppercase;
-  font-size: clamp(3rem, 9vw, 9rem);
+  font-size: clamp(2.6rem, 6.4vw, 6.6rem);
   line-height: 0.84;
   letter-spacing: -0.015em;
 }
@@ -214,7 +214,7 @@
   font-weight: 800;
   font-stretch: 62%;
   text-transform: uppercase;
-  font-size: clamp(3.6rem, 9.6vw, 9.4rem);
+  font-size: clamp(3rem, 7vw, 7rem);
   line-height: 0.8;
   letter-spacing: -0.015em;
 }

@@ -8,7 +8,7 @@
   font-weight: 800;
   font-stretch: 62%;
   text-transform: uppercase;
-  font-size: clamp(3rem, 8.6vw, 8.8rem);
+  font-size: clamp(2.6rem, 6.4vw, 6.6rem);
   line-height: 0.84;
   letter-spacing: -0.015em;
 }
@@ -61,7 +61,7 @@
   font-weight: 900;
   font-stretch: 62%;
   text-transform: uppercase;
-  font-size: clamp(4.2rem, 14.5vw, 15rem);
+  font-size: clamp(3.4rem, 10vw, 10.5rem);
   line-height: 0.8;
   letter-spacing: -0.02em;
 }
@@ -262,7 +262,7 @@
   font-weight: 800;
   font-stretch: 62%;
   text-transform: uppercase;
-  font-size: clamp(2.8rem, 7.4vw, 7.6rem);
+  font-size: clamp(2.6rem, 6vw, 6.2rem);
   line-height: 0.9;
   letter-spacing: -0.01em;
   max-width: 17ch;
@@ -326,7 +326,7 @@
   font-weight: 900;
   font-stretch: 62%;
   text-transform: uppercase;
-  font-size: clamp(4.4rem, 15.5vw, 17rem);
+  font-size: clamp(3.4rem, 10.5vw, 11rem);
   line-height: 0.8;
   letter-spacing: -0.02em;
 }
