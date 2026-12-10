@@ -19,19 +19,31 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   }
   const admin = await requirePage();
   const sql = db();
-  const [[pending], [unread]] = await Promise.all([
+  // Sidebar badges only: if the database is slow, show no badge rather than failing every admin page.
+  const count = (q: PromiseLike<{ n: number }[]>, what: string) =>
+    Promise.resolve(q).then(
+      (rows) => rows[0]?.n ?? 0,
+      (e) => {
+        console.error(`[admin] ${what} badge failed:`, e?.message ?? e);
+        return 0;
+      },
+    );
+  const [pending, unread] = await Promise.all([
     admin.permissions.has("payments.view")
-      ? sql<{ n: number }[]>`select count(*)::int as n from payments where status in ('verification_pending', 'payment_submitted')`
-      : Promise.resolve([{ n: 0 }]),
-    sql<{ n: number }[]>`select count(*)::int as n from notifications where channel = 'dashboard' and read_at is null
+      ? count(sql<{ n: number }[]>`select count(*)::int as n from payments where status in ('verification_pending', 'payment_submitted')`, "payments")
+      : 0,
+    count(
+      sql<{ n: number }[]>`select count(*)::int as n from notifications where channel = 'dashboard' and read_at is null
                          and created_at > now() - interval '14 days'`,
+      "notifications",
+    ),
   ]);
   return (
     <AdminShell
       admin={{ name: admin.name, email: admin.email, role: admin.role }}
       permissions={[...admin.permissions]}
-      pendingPayments={pending.n}
-      unread={admin.permissions.has("payments.view") || admin.permissions.has("bookings.view") ? unread.n : 0}
+      pendingPayments={pending}
+      unread={admin.permissions.has("payments.view") || admin.permissions.has("bookings.view") ? unread : 0}
       logout={logoutAction}
     >
       {children}
