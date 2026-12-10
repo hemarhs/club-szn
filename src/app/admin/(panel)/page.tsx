@@ -18,10 +18,14 @@ type SP = Promise<{ range?: string; from?: string; to?: string }>;
 export default async function Overview({ searchParams }: { searchParams: SP }) {
   const admin = await requirePage();
   if (!admin.permissions.has("dashboard.view")) redirect("/admin/checkin");
-  await expireStaleHolds();
+  // Housekeeping only: a slow database must not stop the dashboard from loading.
+  await expireStaleHolds().catch((e) => console.error("[overview] expireStaleHolds failed:", e?.message ?? e));
   const range = parseRange(await searchParams);
   const [o, recent, pay] = await Promise.all([getOverview(range), getRecent(8), getSetting("payment")]);
+  const failed = [...o.failed, ...recent.failed];
   const k = o.kpi;
+  // If the summary query failed, show a dash rather than a misleading zero.
+  const v = (x: React.ReactNode) => (o.failed.includes("summary") ? "—" : x);
   const money = admin.permissions.has("finance.view");
   const canPay = admin.permissions.has("payments.view");
 
@@ -46,21 +50,27 @@ export default async function Overview({ searchParams }: { searchParams: SP }) {
         </Notice>
       )}
 
+      {failed.length > 0 && (
+        <Notice tone="warn" title="Some figures couldn’t load">
+          The database was slow to answer ({failed.join(", ")}), so those parts show zero or empty for now. Refresh the page in a moment.
+        </Notice>
+      )}
+
       <RangeFilter base="/admin" range={range} />
 
       <div className={s.stats} data-wide="true">
-        {money && <Stat hero label="Verified revenue" value={inr(k.revenue)} hint={range.label} href="/admin/payments?status=verified" />}
-        <Stat label="Bookings" value={k.bookings} hint={range.label} href="/admin/bookings" />
-        <Stat label="Confirmed" value={k.confirmed} hint={range.label} href="/admin/bookings?status=confirmed" />
-        <Stat label="Pending payment" value={k.pending} hint="Right now" href="/admin/bookings?status=pending" />
-        <Stat label="Expired" value={k.expired} hint={range.label} href="/admin/bookings?status=expired" />
-        <Stat label="Cancelled" value={k.cancelled} hint={range.label} href="/admin/bookings?status=cancelled" />
-        <Stat label="Customers" value={k.customers_total} hint={`${k.customers_new} new · ${range.label.toLowerCase()}`} href="/admin/customers" />
-        <Stat label="Published events" value={k.events_published} hint={`${k.events_upcoming} upcoming`} href="/admin/events" />
-        <Stat label="Tickets issued" value={k.tickets_sold} hint={`${k.tickets_sold_all} all time`} />
-        <Stat label="Seats still available" value={k.capacity_left} hint="Upcoming events on sale" />
-        {canPay && <Stat label="To verify" value={k.to_verify} hint={k.late ? `+${k.late} late` : "Payment queue"} href="/admin/payments?status=review" />}
-        {money && <Stat label="Refunds pending" value={k.refunds_pending} href="/admin/payments?status=refund_pending" />}
+        {money && <Stat hero label="Verified revenue" value={v(inr(k.revenue))} hint={range.label} href="/admin/payments?status=verified" />}
+        <Stat label="Bookings" value={v(k.bookings)} hint={range.label} href="/admin/bookings" />
+        <Stat label="Confirmed" value={v(k.confirmed)} hint={range.label} href="/admin/bookings?status=confirmed" />
+        <Stat label="Pending payment" value={v(k.pending)} hint="Right now" href="/admin/bookings?status=pending" />
+        <Stat label="Expired" value={v(k.expired)} hint={range.label} href="/admin/bookings?status=expired" />
+        <Stat label="Cancelled" value={v(k.cancelled)} hint={range.label} href="/admin/bookings?status=cancelled" />
+        <Stat label="Customers" value={v(k.customers_total)} hint={`${k.customers_new} new · ${range.label.toLowerCase()}`} href="/admin/customers" />
+        <Stat label="Published events" value={v(k.events_published)} hint={`${k.events_upcoming} upcoming`} href="/admin/events" />
+        <Stat label="Tickets issued" value={v(k.tickets_sold)} hint={`${k.tickets_sold_all} all time`} />
+        <Stat label="Seats still available" value={v(k.capacity_left)} hint="Upcoming events on sale" />
+        {canPay && <Stat label="To verify" value={v(k.to_verify)} hint={k.late ? `+${k.late} late` : "Payment queue"} href="/admin/payments?status=review" />}
+        {money && <Stat label="Refunds pending" value={v(k.refunds_pending)} href="/admin/payments?status=refund_pending" />}
       </div>
 
       <div className={s.cols2}>

@@ -310,7 +310,8 @@ const TEST_QR = "merchant/000000/e2e0000000000000000000aa.png";
     eq(c.reserved + c.sold, 3, "reserved + sold");
     b3 = await bookingFromUrl(won[0]);
     b3.page = won[0];
-    await c1.close().catch(() => {});
+    // Close only the losing customer's browser: the winner's page is reused in step 18.
+    await (won[0] === p1 ? c2 : c1).close().catch(() => {});
   });
 
   await step("15 Admin verifies the payment; tickets are issued and revenue counts it", async () => {
