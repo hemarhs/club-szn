@@ -89,7 +89,9 @@ RESEND_API_KEY, EMAIL_FROM   (when email is ready)
 
 Redeploy afterwards.
 
-`vercel.json` schedules `/api/cron/expire` once a day. That's the limit on the Hobby plan; Pro allows more often. The job is only a safety net:
+`vercel.json` runs the site in Vercel's Mumbai region (`bom1`), so create the Supabase project in Mumbai (`ap-south-1`) too. If you ever move the database, change `regions` to match; the site is slow when the two are far apart.
+
+`vercel.json` also schedules `/api/cron/expire` once a day. That's the limit on the Hobby plan; Pro allows more often. The job is only a safety net:
 
 - Holds also expire on every booking page, payment page and admin page load.
 - The job retries emails that never left the queue.
