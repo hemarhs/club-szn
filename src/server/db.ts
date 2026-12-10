@@ -25,15 +25,41 @@ export class NotConfiguredError extends Error {
   }
 }
 
+// Every query has a deadline, so a page can never hang on the database:
+//  - queue_timeout: max wait for a free pool connection;
+//  - query_timeout: max time for a query, after which it is cancelled;
+//  - cancel_timeout: if the server doesn't answer the cancel (a dead socket after a
+//    serverless freeze, laptop sleep or a pooler drop), the connection is destroyed.
+const QUERY_TIMEOUT_S = Number(process.env.DATABASE_QUERY_TIMEOUT || 20);
+/** A pool idle longer than this is replaced: its sockets may have died while the process was frozen. */
+const STALE_AFTER_MS = 60_000;
+
+declare global {
+  var __szn_sql_used: number | undefined;
+}
+
 export function db(): Sql {
   const url = process.env.DATABASE_URL;
   if (!url) throw new NotConfiguredError("DATABASE_URL");
+  const now = Date.now();
+  const last = globalThis.__szn_sql_used ?? now;
+  if (globalThis.__szn_sql && now - last > STALE_AFTER_MS) {
+    // Don't wait on sockets that may be dead; in-flight queries (if any) keep their connection.
+    globalThis.__szn_sql.end({ timeout: 5 }).catch(() => {});
+    globalThis.__szn_sql = undefined;
+  }
+  globalThis.__szn_sql_used = now;
   if (!globalThis.__szn_sql) {
     const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
     globalThis.__szn_sql = postgres(url, {
       max: Number(process.env.DATABASE_POOL_MAX || 5),
       idle_timeout: 20,
+      max_lifetime: 60 * 10,
       connect_timeout: 10, // fail fast with a clear error instead of hanging on an unreachable host
+      queue_timeout: 10,
+      query_timeout: QUERY_TIMEOUT_S,
+      cancel_timeout: 5,
+      keep_alive: 30,
       prepare: false,
       ssl: local ? false : "require",
       onnotice: () => {},
@@ -70,6 +96,8 @@ export function describeDbFailure(e: unknown): { reason: string; help: string } 
   if (code === "28P01" || /password authentication failed/i.test(msg))
     return { reason: "wrong database password", help: "Replace [YOUR-PASSWORD] in DATABASE_URL with the real password. If it contains symbols like @ # / ? %, reset it in Supabase to letters and numbers only." };
   if (/tenant or user not found/i.test(msg)) return { reason: "wrong database user", help: "The user part of DATABASE_URL doesn't match the project. Copy the pooler URL again from Supabase → Connect." };
+  if (code === "QUERY_TIMEOUT" || code === "QUEUE_TIMEOUT" || code === "CANCEL_UNANSWERED" || code === "57014")
+    return { reason: "database too slow to answer", help: "Run `npm run db:check` to see if something is blocking the database (add `-- --fix` to clear it)." };
   if (code === "42P01") return { reason: "database tables missing", help: "Run `npm run db:migrate` with this DATABASE_URL." };
   return null;
 }
