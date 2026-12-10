@@ -104,6 +104,34 @@ export async function getObject(bucket: Bucket, objectPath: string): Promise<Buf
   }
 }
 
+/** The first `n` bytes of an object, to check what was really uploaded. */
+export async function readObjectHead(bucket: Bucket, objectPath: string, n = 64): Promise<Buffer | null> {
+  if (!isSafeObjectPath(objectPath)) return null;
+  const driver = requireDriver();
+  if (driver === "supabase") {
+    const sb = supabase()!;
+    const res = await fetch(`${sb.url}/object/${sb.buckets[bucket]}/${objectPath}`, {
+      headers: { authorization: `Bearer ${sb.key}`, apikey: sb.key, range: `bytes=0-${n - 1}` },
+      cache: "no-store",
+    });
+    if (res.status === 404 || res.status === 400) return null;
+    if (!res.ok) throw new Error(`Storage read failed (${res.status})`);
+    return Buffer.from(await res.arrayBuffer()).subarray(0, n);
+  }
+  try {
+    const fh = await fs.open(path.join(LOCAL_ROOT, bucket, objectPath), "r");
+    try {
+      const buf = Buffer.alloc(n);
+      const { bytesRead } = await fh.read(buf, 0, n, 0);
+      return buf.subarray(0, bytesRead);
+    } finally {
+      await fh.close();
+    }
+  } catch {
+    return null;
+  }
+}
+
 export async function removeObjects(bucket: Bucket, objectPaths: string[]) {
   const paths = objectPaths.filter(isSafeObjectPath);
   if (!paths.length) return;
@@ -173,7 +201,15 @@ export function sniffImage(buf: Buffer) {
   return SIGNATURES.find((s) => s.test(buf)) ?? null;
 }
 
-export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+/** Real video type from the file's bytes: MP4/MOV ("ftyp" box) or WebM (EBML header). */
+export function sniffVideo(buf: Buffer) {
+  if (buf.length >= 12 && buf.toString("ascii", 4, 8) === "ftyp") return true;
+  return buf.length >= 4 && buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+}
+
+/** Photos go straight from the browser to storage, so they aren't limited by the server's request size. */
+export const IMAGE_MAX_BYTES = 20 * 1024 * 1024;
+export const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" };
 export const SCREENSHOT_MAX_BYTES = 5 * 1024 * 1024;
 export const VIDEO_MAX_BYTES = 200 * 1024 * 1024;
 export const VIDEO_TYPES: Record<string, string> = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };

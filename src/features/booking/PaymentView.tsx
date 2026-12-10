@@ -195,9 +195,14 @@ function UtrForm({ code, token, late }: { code: string; token: string; late?: bo
         const fd = new FormData(e.currentTarget);
         const file = fd.get("screenshot");
         if (file instanceof File && file.size === 0) fd.delete("screenshot");
-        if (file instanceof File && file.size > 5 * 1024 * 1024) {
-          setError("The screenshot must be smaller than 5 MB.");
-          return;
+        if (file instanceof File && file.size > SEND_LIMIT) {
+          // The server accepts about 4 MB per request, so large screenshots are shrunk in the browser first.
+          const small = await shrinkImage(file).catch(() => null);
+          if (!small || small.size > SEND_LIMIT) {
+            setError("The screenshot is too large. Please upload a smaller image (under 4 MB).");
+            return;
+          }
+          fd.set("screenshot", small);
         }
         fd.set("k", token);
         setBusy(true);
@@ -206,7 +211,7 @@ function UtrForm({ code, token, late }: { code: string; token: string; late?: bo
           const res = await fetch(`/api/booking/${code}/payment`, { method: "POST", body: fd });
           const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
           if (!res.ok || !data.ok) {
-            setError(data.error ?? "We couldn't submit your payment details. Please try again.");
+            setError(data.error ?? (res.status === 413 ? "The screenshot is too large. Please upload a smaller image." : null) ?? "We couldn't submit your payment details. Please try again.");
             setBusy(false);
             return;
           }
@@ -237,7 +242,7 @@ function UtrForm({ code, token, late }: { code: string; token: string; late?: bo
         <input name="payerName" maxLength={80} autoComplete="off" />
       </label>
       <label className={s.file}>
-        <span>Payment screenshot (optional, JPG/PNG/WebP, max 5 MB). Used only as supporting information.</span>
+        <span>Payment screenshot (optional, JPG/PNG/WebP, max 5 MB, large images are shrunk automatically). Used only as supporting information.</span>
         <input name="screenshot" type="file" accept="image/jpeg,image/png,image/webp" />
       </label>
       {error && (
@@ -250,4 +255,20 @@ function UtrForm({ code, token, late }: { code: string; token: string; late?: bo
       </button>
     </form>
   );
+}
+
+const SEND_LIMIT = 3.8 * 1024 * 1024;
+
+/** Re-encodes a large image as a JPEG of at most 2000px on its longest side. */
+async function shrinkImage(file: File): Promise<File> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
+  if (!blob) throw new Error("Could not process the image");
+  return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
 }

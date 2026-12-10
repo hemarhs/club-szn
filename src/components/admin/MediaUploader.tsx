@@ -1,96 +1,115 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { FormAction } from "./ActionForm";
+import { ACCEPT_MEDIA, uploadDirect } from "./directUpload";
 import s from "./admin.module.css";
 
-/** Upload many photos (or videos) at once. Each file becomes a gallery item, published or kept as draft. */
+type Row = { id: number; name: string; state: "waiting" | "uploading" | "done" | "error"; pct: number; msg?: string };
+
+const MAX_FILES = 60;
+const PARALLEL = 3;
+
+/** Upload many photos (or videos) at once. Each file goes straight to storage and becomes a gallery item. */
 export function MediaUploader({ eventId, addMedia }: { eventId: string; addMedia: FormAction }) {
   const router = useRouter();
   const [publish, setPublish] = useState(false);
-  const [log, setLog] = useState<{ name: string; state: "uploading" | "done" | "error"; msg?: string }[]>([]);
-  const busy = log.some((l) => l.state === "uploading");
+  const [rows, setRows] = useState<Row[]>([]);
+  const [drag, setDrag] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const busy = rows.some((r) => r.state === "uploading" || r.state === "waiting");
+  const done = rows.filter((r) => r.state === "done").length;
+  const failed = rows.filter((r) => r.state === "error").length;
 
-  async function one(file: File) {
-    const set = (state: "uploading" | "done" | "error", msg?: string) =>
-      setLog((l) => l.map((x) => (x.name === file.name ? { ...x, state, msg } : x)));
+  const update = (id: number, patch: Partial<Row>) => setRows((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+
+  async function one(file: File, id: number) {
+    update(id, { state: "uploading", pct: 0 });
     try {
-      let url: string;
-      let path: string;
-      const isVideo = file.type.startsWith("video/");
-      if (isVideo) {
-        const r = await fetch("/api/admin/uploads/sign", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ contentType: file.type, size: file.size }),
-        });
-        const d = (await r.json()) as { ok: boolean; error?: string; url: string; path: string; upload: { url: string; headers: Record<string, string> } };
-        if (!d.ok) throw new Error(d.error ?? "Upload refused");
-        const put = await fetch(d.upload.url, { method: "PUT", headers: d.upload.headers, body: file });
-        if (!put.ok) throw new Error(`Storage upload failed (${put.status})`);
-        url = d.url;
-        path = d.path;
-      } else {
-        if (file.size > 8 * 1024 * 1024) throw new Error("Larger than 8 MB");
-        const fd = new FormData();
-        fd.set("file", file);
-        fd.set("folder", "gallery");
-        const r = await fetch("/api/admin/uploads", { method: "POST", body: fd });
-        const d = (await r.json()) as { ok: boolean; error?: string; url: string; path: string };
-        if (!d.ok) throw new Error(d.error ?? "Upload failed");
-        url = d.url;
-        path = d.path;
-      }
+      const up = await uploadDirect(file, "gallery", (pct) => update(id, { pct }));
       const fd = new FormData();
       fd.set("event_id", eventId);
-      fd.set("kind", isVideo ? "video" : "image");
-      fd.set("url", url);
-      fd.set("storage_path", path);
+      fd.set("kind", up.kind);
+      fd.set("url", up.url);
+      fd.set("storage_path", up.path);
       fd.set("orientation", "");
       if (publish) fd.set("publish", "on");
       const res = await addMedia(fd);
       if (!res.ok) throw new Error(res.error);
-      set("done");
+      update(id, { state: "done", pct: 100 });
     } catch (e) {
-      set("error", e instanceof Error ? e.message : "Failed");
+      update(id, { state: "error", msg: e instanceof Error ? e.message : "Failed" });
     }
   }
 
-  async function handle(files: FileList | null) {
-    if (!files?.length) return;
-    const list = Array.from(files).slice(0, 40);
-    setLog(list.map((f) => ({ name: f.name, state: "uploading" as const })));
-    for (let i = 0; i < list.length; i += 3) await Promise.all(list.slice(i, i + 3).map(one));
+  async function handle(files: FileList | File[] | null) {
+    if (!files || !files.length || busy) return;
+    const list = Array.from(files).slice(0, MAX_FILES);
+    const start = Date.now();
+    const queue = list.map((f, i) => ({ file: f, id: start + i }));
+    setRows(queue.map(({ file, id }) => ({ id, name: file.name, state: "waiting" as const, pct: 0 })));
+    let next = 0;
+    const worker = async () => {
+      while (next < queue.length) {
+        const job = queue[next++];
+        await one(job.file, job.id);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(PARALLEL, queue.length) }, worker));
     router.refresh();
   }
 
   return (
     <div className={s.form}>
-      <label className={s.field}>
-        <span className={s.label}>Photos (JPG, PNG, WebP up to 8 MB) or videos (MP4/WebM/MOV up to 200 MB)</span>
+      <div
+        className={s.field}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDrag(true);
+        }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDrag(false);
+          handle(e.dataTransfer.files);
+        }}
+        style={{ border: `1px dashed ${drag ? "var(--a-accent, #a98bff)" : "var(--a-line)"}`, borderRadius: 4, padding: 16 }}
+      >
+        <span className={s.label}>Photos (JPG, PNG, WebP, AVIF up to 20 MB) or videos (MP4, WebM, MOV up to 200 MB)</span>
+        <span className={s.help}>Select several files at once (Ctrl or Shift + click), or drag them here. Up to {MAX_FILES} per batch.</span>
+        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
+          <button type="button" className={`${s.btn} ${s.sm}`} disabled={busy} onClick={() => input.current?.click()}>
+            {busy ? "Uploading…" : "Choose photos or videos"}
+          </button>
+          {rows.length > 0 && (
+            <span className={s.help}>
+              {done} of {rows.length} added{failed ? ` · ${failed} failed` : ""}
+            </span>
+          )}
+        </div>
         <input
-          className={s.input}
+          ref={input}
           type="file"
           multiple
-          accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime"
-          disabled={busy}
+          accept={ACCEPT_MEDIA}
+          hidden
           onChange={(e) => {
             handle(e.target.files);
             e.target.value = "";
           }}
         />
-      </label>
+      </div>
       <label className={s.check}>
         <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} /> Publish immediately (otherwise saved as drafts to review)
       </label>
-      {log.length > 0 && (
+      {rows.length > 0 && (
         <ul className={s.feed} style={{ border: "1px solid var(--a-line)", borderRadius: 4 }}>
-          {log.map((l) => (
-            <li key={l.name}>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{l.name}</span>
-              <span className={s.pill} data-tone={l.state === "done" ? "ok" : l.state === "error" ? "bad" : "warn"}>
-                {l.state === "uploading" ? "Uploading" : l.state === "done" ? "Added" : l.msg}
+          {rows.map((r) => (
+            <li key={r.id} style={{ alignItems: "center" }}>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{r.name}</span>
+              <span className={s.pill} data-tone={r.state === "done" ? "ok" : r.state === "error" ? "bad" : "warn"} style={{ whiteSpace: "normal", textAlign: "right" }}>
+                {r.state === "waiting" ? "Waiting" : r.state === "uploading" ? `Uploading ${r.pct}%` : r.state === "done" ? (publish ? "Published" : "Added as draft") : r.msg}
               </span>
             </li>
           ))}

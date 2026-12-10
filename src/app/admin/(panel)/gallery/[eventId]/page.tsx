@@ -7,7 +7,7 @@ import { ActionDialog, ActionForm } from "@/components/admin/ActionForm";
 import { MediaUploader } from "@/components/admin/MediaUploader";
 import { Empty, Field, Notice, PageHeader, Panel, Pill, ui as s } from "@/components/admin/ui";
 import { IExternal } from "@/components/admin/icons";
-import { addMediaAction, updateMediaAction } from "@/app/admin/actions/ops";
+import { addMediaAction, publishAllMediaAction, updateMediaAction } from "@/app/admin/actions/ops";
 
 export const metadata = { title: "Gallery" };
 
@@ -77,6 +77,11 @@ export default async function GalleryEvent({ params }: { params: Promise<{ event
         </Panel>
       </div>
       <Panel title="Media" meta="Order here = order on the website">
+        {media.some((m) => m.status === "draft") && (
+          <ActionForm action={publishAllMediaAction} submitLabel={`Publish all ${media.filter((m) => m.status === "draft").length} drafts`} variant="success" className={s.inlineActions}>
+            <input type="hidden" name="event_id" value={e.id} />
+          </ActionForm>
+        )}
         {media.length === 0 ? (
           <Empty title="No media yet" body="Upload the real photos and videos from this event." />
         ) : (
