@@ -52,7 +52,11 @@ export function db(): Sql {
   if (!globalThis.__szn_sql) {
     const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
     globalThis.__szn_sql = postgres(url, {
-      max: Number(process.env.DATABASE_POOL_MAX || 5),
+      max: Number(process.env.DATABASE_POOL_MAX || 6),
+      // One query at a time per connection. postgres.js otherwise pipelines extra queries onto
+      // busy connections, which Supabase's transaction pooler (Supavisor) doesn't handle reliably:
+      // some of the pipelined queries never get an answer, so pages hang until a timeout.
+      max_pipeline: 1,
       idle_timeout: 20,
       max_lifetime: 60 * 10,
       connect_timeout: 10, // fail fast with a clear error instead of hanging on an unreachable host
