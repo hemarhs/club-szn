@@ -148,13 +148,22 @@ const loadFromDb = cache(async (): Promise<EventItem[]> => {
   });
 });
 
+const CATALOG_TIMEOUT_MS = Number(process.env.CATALOG_TIMEOUT_MS || 5000);
+
 export const getEvents = cache(async (): Promise<EventItem[]> => {
   if (!isDbConfigured()) return staticData.events;
   try {
-    return await loadFromDb();
+    // If the database is slow (locked tables, overloaded pooler), don't leave visitors on the
+    // loading screen: after a few seconds fall back to the static event list.
+    return await Promise.race([
+      loadFromDb(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`database didn't answer within ${CATALOG_TIMEOUT_MS} ms`)), CATALOG_TIMEOUT_MS),
+      ),
+    ]);
   } catch (e) {
     // Never take the public site down because the database is unreachable.
-    console.error("[catalog] database unavailable, serving static events", e);
+    console.error("[catalog] database unavailable, serving static events:", (e as Error)?.message ?? e);
     return staticData.events;
   }
 });
