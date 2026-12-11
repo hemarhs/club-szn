@@ -47,7 +47,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
       admits: number;
     }[]
   >`
-    select b.*, c.name, c.email, c.phone, e.title as event_title, t.name as category, t.admits
+    select b.*, c.name, coalesce(c.email, to_jsonb(b)->>'receipt_email') as email, c.phone, e.title as event_title, t.name as category, t.admits
       from bookings b join customers c on c.id = b.customer_id join events e on e.id = b.event_id
       join ticket_categories t on t.id = b.ticket_category_id
      where b.id = ${id}`;

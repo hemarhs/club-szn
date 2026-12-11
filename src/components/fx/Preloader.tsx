@@ -1,25 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { INTRO_DONE } from "@/lib/intro";
 import s from "./Preloader.module.css";
 
 /**
  * First-visit opening sequence (once per browser session).
- * Visibility is decided by an inline script in <head> before paint,
- * so returning visitors never see a flash of it.
  */
 export function Preloader() {
   const [count, setCount] = useState(0);
   const [leaving, setLeaving] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const html = document.documentElement;
-    if (!html.classList.contains("intro-playing")) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    try {
+      if (sessionStorage.getItem("szn-intro")) return;
+    } catch {
+      return;
+    }
+    html.classList.add("intro-playing");
     const start = performance.now();
     const DURATION = 1500;
     let raf = 0;
+    let finishTimer = 0;
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / DURATION);
       const eased = 1 - Math.pow(1 - t, 3);
@@ -27,7 +31,7 @@ export function Preloader() {
       if (t < 1) raf = requestAnimationFrame(tick);
       else {
         setLeaving(true);
-        window.setTimeout(() => {
+        finishTimer = window.setTimeout(() => {
           try {
             sessionStorage.setItem("szn-intro", "1");
           } catch {}
@@ -37,11 +41,15 @@ export function Preloader() {
       }
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(finishTimer);
+      html.classList.remove("intro-playing");
+    };
   }, []);
 
   return (
-    <div ref={root} className={`${s.pre} ${leaving ? s.leaving : ""}`} aria-hidden>
+    <div className={`${s.pre} ${leaving ? s.leaving : ""}`} aria-hidden>
       <div className={s.panel} />
       <div className={s.panel2} />
       <div className={s.inner}>

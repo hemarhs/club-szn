@@ -1,3 +1,4 @@
+import {getMember,memberAuthReady} from "@/server/member-auth";
 import Link from "next/link";
 import { site } from "@/data/site";
 import { ArrowRight, ArrowUpRight, Instagram } from "@/components/ui/Icons";
@@ -39,7 +40,7 @@ function Tiers({ tiers }: { tiers: TicketTier[] }) {
  * "tickets" AND a Super Admin has configured the merchant UPI details
  * (booking.live). Otherwise it honestly says registration isn't open.
  */
-export function BookingPanel({ eventSlug, eventTitle, booking, hasMemories }: Props) {
+export async function BookingPanel({ eventSlug, eventTitle, booking, hasMemories }: Props) {
   const ig = site.social.instagram;
 
   if (booking.mode === "closed") {
@@ -66,6 +67,7 @@ export function BookingPanel({ eventSlug, eventTitle, booking, hasMemories }: Pr
   }
 
   if (booking.mode === "tickets" && booking.live) {
+    const member=await getMember();
     return (
       <aside className={s.panel} aria-label="Book tickets" id="book">
         <div className={s.stub} aria-hidden>
@@ -74,7 +76,7 @@ export function BookingPanel({ eventSlug, eventTitle, booking, hasMemories }: Pr
         </div>
         <p className={s.status}>Passes</p>
         <p className={s.title}>Get your pass.</p>
-        <TicketSelector eventSlug={eventSlug} booking={booking} />
+        <TicketSelector eventSlug={eventSlug} booking={booking} signInRequired={memberAuthReady() && !member} member={member?{name:member.name,email:member.email,phone:member.phone}:null} />
         <p className={s.note}>
           Pay by UPI to CLUB SZN&apos;s official merchant QR. Your booking is confirmed and tickets are issued only after our team
           verifies the payment.

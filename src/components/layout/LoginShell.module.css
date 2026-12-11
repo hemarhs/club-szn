@@ -1,0 +1,123 @@
+.shell {
+  min-height: 100svh;
+  display: grid;
+  background: var(--void);
+}
+.hero {
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  gap: 24px;
+  padding: 28px var(--gutter);
+  background: var(--void);
+}
+.hero canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.brand,
+.rail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand {
+  width: max-content;
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+}
+.title {
+  display: grid;
+  gap: 16px;
+}
+.rail {
+  justify-content: space-between;
+  max-width: 560px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-strong);
+  font: 10.5px var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.formSide {
+  display: grid;
+  align-items: center;
+  padding: clamp(18px, 4vw, 68px);
+}
+.panel {
+  min-width: 0;
+  display: grid;
+  gap: 24px;
+  padding: clamp(20px, 3vw, 48px);
+  border: 1px solid var(--line-strong);
+  background:
+    radial-gradient(80% 60% at 100% 0%, rgba(138, 92, 246, 0.16), transparent 60%),
+    linear-gradient(160deg, #13111a, #0a090d);
+}
+.panel fieldset {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.panel button:disabled,
+.panel fieldset:disabled button {
+  opacity: 0.5;
+}
+.form,
+.step {
+  display: grid;
+  gap: 18px;
+}
+.modes {
+  display: flex;
+  border-bottom: 1px solid var(--line-strong);
+}
+.modes button {
+  flex: 1;
+  padding: 12px;
+  color: var(--text-2);
+  border-bottom: 2px solid transparent;
+}
+.modes button[aria-pressed="true"] {
+  border-color: var(--lavender);
+  color: var(--text);
+}
+.switchMethod {
+  justify-self: center;
+  color: var(--lavender);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.footer {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  color: var(--text-2);
+}
+@media (min-width: 1040px) {
+  .shell {
+    grid-template-columns: 1fr 1fr;
+  }
+  .hero {
+    padding: 40px var(--gutter);
+  }
+  .title {
+    align-self: center;
+  }
+}
+@media (max-width: 1039px) {
+  .title > p:last-child {
+    font-size: clamp(44px, 9vw, 80px);
+  }
+  .formSide {
+    align-items: start;
+  }
+  .shell {
+    align-content: start;
+  }
+}

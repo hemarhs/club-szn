@@ -343,3 +343,5 @@ a:hover > .roll::after {
     transform: none;
   }
 }
+
+.account { display:grid; flex:none; font-family:var(--font-mono); }

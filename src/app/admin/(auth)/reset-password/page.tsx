@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isDbConfigured } from "@/server/db";
 import { resetPasswordAction } from "../../actions/auth";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { Field, Notice } from "@/components/admin/ui";
@@ -26,7 +27,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
           At least 10 characters, with letters and a number. You&apos;ll be signed out everywhere else.
         </p>
       </div>
-      <ActionForm action={resetPasswordAction} submitLabel="Update password" pendingLabel="Updating…">
+      <ActionForm submitDisabled={!isDbConfigured()} action={resetPasswordAction} submitLabel="Update password" pendingLabel="Updating…">
         <input type="hidden" name="token" value={token} />
         <Field label="New password">
           <input className={s.input} name="password" type="password" autoComplete="new-password" required minLength={10} />

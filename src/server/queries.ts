@@ -47,7 +47,7 @@ export function bookingWhere(f: BookingFilters) {
   const digits = q.replace(/\D/g, "");
   const conds = [sql`true`];
   if (q) {
-    conds.push(sql`(b.code ilike ${like} or c.name ilike ${like} or c.email ilike ${like}
+    conds.push(sql`(b.code ilike ${like} or c.name ilike ${like} or coalesce(c.email, to_jsonb(b)->>'receipt_email') ilike ${like}
       ${digits.length >= 4 ? sql`or c.phone like ${"%" + digits + "%"}` : sql``} or p.utr ilike ${like})`);
   }
   if (f.event && UUID.test(f.event)) conds.push(sql`b.event_id = ${f.event}`);
@@ -77,7 +77,7 @@ export async function listBookings(f: BookingFilters, opts: { all?: boolean } = 
     where ${where}`;
   const rows = await sql<BookingRow[]>`
     select b.id, b.code, b.status, b.quantity, b.amount_paise, b.refund_status, b.late_payment, b.created_at, b.confirmed_at,
-           c.name, c.email, c.phone, e.title as event_title, t.name as category,
+           c.name, coalesce(c.email, to_jsonb(b)->>'receipt_email') as email, c.phone, e.title as event_title, t.name as category,
            p.status as payment_status, p.utr, p.verified_at,
            (select count(*)::int from tickets x where x.booking_id = b.id and x.status <> 'cancelled') as tickets_issued,
            (select count(*)::int from tickets x where x.booking_id = b.id and x.status = 'checked_in') as tickets_checked_in
@@ -129,7 +129,7 @@ export function paymentWhere(f: BookingFilters) {
   const q = (f.q ?? "").trim().slice(0, 80);
   const like = `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
   const conds = [sql`true`];
-  if (q) conds.push(sql`(b.code ilike ${like} or c.name ilike ${like} or c.email ilike ${like} or c.phone ilike ${like} or p.utr ilike ${like})`);
+  if (q) conds.push(sql`(b.code ilike ${like} or c.name ilike ${like} or coalesce(c.email, to_jsonb(b)->>'receipt_email') ilike ${like} or c.phone ilike ${like} or p.utr ilike ${like})`);
   if (f.event && UUID.test(f.event)) conds.push(sql`b.event_id = ${f.event}`);
   if (f.status === "review") conds.push(sql`p.status in ('verification_pending', 'payment_submitted')`);
   else if (f.status && /^[a-z_]+$/.test(f.status)) conds.push(sql`p.status = ${f.status}`);
@@ -153,7 +153,7 @@ export async function listPayments(f: BookingFilters, opts: { all?: boolean } = 
     f.status === "review" ? sql`p.submitted_at asc nulls last` : f.sort === "oldest" ? sql`coalesce(p.submitted_at, p.created_at) asc` : sql`coalesce(p.submitted_at, p.created_at) desc`;
   const rows = await sql<PaymentRow[]>`
     select p.id, p.status, p.method, p.amount_paise, p.utr, p.payer_name, p.submitted_at, p.verified_at, a.name as verified_by,
-           p.created_at, b.late_payment, b.id as booking_id, b.code, c.name, c.email, c.phone, e.title as event_title,
+           p.created_at, b.late_payment, b.id as booking_id, b.code, c.name, coalesce(c.email, to_jsonb(b)->>'receipt_email') as email, c.phone, e.title as event_title,
            (p.screenshot_path is not null) as has_screenshot
       ${from}
      order by ${order}
