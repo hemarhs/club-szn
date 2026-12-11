@@ -44,6 +44,8 @@ export function toResult(e: unknown): ActionResult<never> {
   const db = describeDbFailure(e);
   if (db) {
     console.error(`[db] ${db.reason}. ${db.help}`, e);
+    if (db.reason === "database update not applied")
+      return { ok: false, error: "This is paused while the site is being updated. Nothing was changed. Please try again a little later.", code: "db-unavailable" };
     return { ok: false, error: `The site can't reach its database (${db.reason}). Please try again shortly.`, code: "db-unavailable" };
   }
   console.error("[action] unexpected error", e);
