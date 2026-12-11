@@ -102,6 +102,7 @@ export function describeDbFailure(e: unknown): { reason: string; help: string } 
   if (/tenant or user not found/i.test(msg)) return { reason: "wrong database user", help: "The user part of DATABASE_URL doesn't match the project. Copy the pooler URL again from Supabase → Connect." };
   if (code === "QUERY_TIMEOUT" || code === "QUEUE_TIMEOUT" || code === "CANCEL_UNANSWERED" || code === "57014")
     return { reason: "database too slow to answer", help: "Run `npm run db:check` to see if something is blocking the database (add `-- --fix` to clear it)." };
-  if (code === "42P01") return { reason: "database tables missing", help: "Run `npm run db:migrate` with this DATABASE_URL." };
+  if (code === "42P01" || code === "42703")
+    return { reason: "database update not applied", help: "The code expects a newer database layout. Run `npm run db:migrate` with this DATABASE_URL." };
   return null;
 }
