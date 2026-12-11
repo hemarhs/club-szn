@@ -16,7 +16,7 @@ export default async function CustomerProfile({ params }: { params: Promise<{ id
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const sql = db();
-  const [c] = await sql<{ id: string; name: string; email: string; phone: string; created_at: Date }[]>`select * from customers where id = ${id}`;
+  const [c] = await sql<{ id: string; name: string; email: string | null; phone: string; created_at: Date }[]>`select * from customers where id = ${id}`;
   if (!c) notFound();
   const [bookings, payments, notes] = await Promise.all([
     sql<{ id: string; code: string; status: string; quantity: number; amount_paise: number; created_at: Date; title: string; category: string }[]>`
@@ -91,7 +91,7 @@ export default async function CustomerProfile({ params }: { params: Promise<{ id
         <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
           <Panel title="Contact">
             <dl className={s.dl}>
-              <div><dt>Email</dt><dd><a href={`mailto:${c.email}`}>{c.email}</a></dd></div>
+              <div><dt>Email</dt><dd>{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : "—"}</dd></div>
               <div><dt>Mobile</dt><dd><a href={`tel:${c.phone}`}>{c.phone}</a></dd></div>
             </dl>
           </Panel>

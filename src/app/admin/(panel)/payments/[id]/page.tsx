@@ -49,7 +49,7 @@ export default async function PaymentDetail({ params }: { params: Promise<{ id: 
     }[]
   >`
     select p.*, va.name as verified_by, ra.name as rejected_by, b.code, b.status as booking_status, b.inventory_state,
-           b.late_payment, b.hold_expires_at, b.quantity, c.name, c.email, c.phone, e.title as event_title, t.name as category,
+           b.late_payment, b.hold_expires_at, b.quantity, c.name, coalesce(c.email, to_jsonb(b)->>'receipt_email') as email, c.phone, e.title as event_title, t.name as category,
            greatest(t.capacity - t.reserved - t.sold, 0)::int as left
       from payments p join bookings b on b.id = p.booking_id join customers c on c.id = b.customer_id
       join events e on e.id = b.event_id join ticket_categories t on t.id = b.ticket_category_id

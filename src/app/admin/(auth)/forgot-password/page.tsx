@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isDbConfigured } from "@/server/db";
 import { forgotPasswordAction } from "../../actions/auth";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { Field } from "@/components/admin/ui";
@@ -16,7 +17,7 @@ export default function ForgotPage() {
           create a reset link for you from Settings → Admins.
         </p>
       </div>
-      <ActionForm action={forgotPasswordAction} submitLabel="Send reset link" pendingLabel="Sending…" reset>
+      <ActionForm submitDisabled={!isDbConfigured()} action={forgotPasswordAction} submitLabel="Send reset link" pendingLabel="Sending…" reset>
         <Field label="Email">
           <input className={s.input} name="email" type="email" autoComplete="username" required />
         </Field>

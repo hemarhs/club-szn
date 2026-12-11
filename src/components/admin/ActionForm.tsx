@@ -68,6 +68,7 @@ export function ActionForm({
   variant = "primary",
   className,
   sticky,
+  submitDisabled = false,
   extraActions,
 }: {
   action: FormAction;
@@ -80,6 +81,7 @@ export function ActionForm({
   variant?: "primary" | "danger" | "success" | "default";
   className?: string;
   sticky?: boolean;
+  submitDisabled?: boolean;
   extraActions?: React.ReactNode;
 }) {
   const { pending, error, fields, toast, submit } = useSubmit(action, { success, redirectTo, reset });
@@ -88,7 +90,7 @@ export function ActionForm({
       className={className ?? s.form}
       onSubmit={(e) => {
         e.preventDefault();
-        submit(e.currentTarget);
+        if (!submitDisabled && !pending) submit(e.currentTarget);
       }}
       aria-busy={pending}
     >
@@ -106,7 +108,7 @@ export function ActionForm({
         </div>
       )}
       <div className={s.formActions} data-sticky={sticky}>
-        <button type="submit" className={`${s.btn} ${variant !== "default" ? s[variant] : ""}`} disabled={pending}>
+        <button type="submit" className={`${s.btn} ${variant !== "default" ? s[variant] : ""}`} disabled={pending || submitDisabled}>
           {pending ? pendingLabel : submitLabel}
         </button>
         {extraActions}

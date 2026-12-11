@@ -25,7 +25,7 @@ export async function listCustomers(f: BookingFilters, opts: { all?: boolean } =
   const order =
     f.sort === "spend" ? sql`spend desc, c.created_at desc` : f.sort === "oldest" ? sql`c.created_at asc` : sql`last_booking_at desc nulls last`;
   const rows = await sql<CustomerRow[]>`
-    select c.id, c.name, c.email, c.phone, c.created_at,
+    select c.id, c.name, coalesce(c.email, '') as email, c.phone, c.created_at,
            count(b.id)::int as bookings,
            count(b.id) filter (where b.status = 'confirmed')::int as confirmed,
            coalesce((select sum(p.amount_paise) from payments p join bookings b2 on b2.id = p.booking_id

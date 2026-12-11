@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "@/components/ui/Icons";
 import type { BookingConfig } from "./types";
@@ -21,7 +22,7 @@ function newKey() {
  * Ticket category + quantity + attendee details. The total shown here is a
  * preview only: the server recalculates the amount from the database.
  */
-export function TicketSelector({ eventSlug, booking }: { eventSlug: string; booking: BookingConfig }) {
+export function TicketSelector({ eventSlug, booking,member,signInRequired }: { eventSlug: string; booking: BookingConfig;member:{name:string;email:string;phone:string}|null;signInRequired:boolean }) {
   const router = useRouter();
   const tiers = booking.tiers ?? [];
   const firstOpen = tiers.find((t) => (t.available ?? 0) > 0);
@@ -70,6 +71,8 @@ export function TicketSelector({ eventSlug, booking }: { eventSlug: string; book
       </div>
     );
   }
+
+  if(signInRequired) return <Link className="btn btn--primary" href={"/login?next="+encodeURIComponent("/events/"+eventSlug+"#book")}>Sign in to book <ArrowRight/></Link>;
 
   function submit(form: HTMLFormElement) {
     setError(null);
@@ -157,17 +160,17 @@ export function TicketSelector({ eventSlug, booking }: { eventSlug: string; book
         <span className={s.legend}>3 · Your details</span>
         <label className={s.field}>
           <span>Full name</span>
-          <input name="name" autoComplete="name" required maxLength={80} aria-invalid={Boolean(fields.name)} />
+          <input defaultValue={member?.name} name="name" autoComplete="name" required maxLength={80} aria-invalid={Boolean(fields.name)} />
           {fields.name && <em>{fields.name}</em>}
         </label>
         <label className={s.field}>
           <span>Mobile number</span>
-          <input name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="98xxxxxxxx" required aria-invalid={Boolean(fields.phone)} />
+          <input defaultValue={member?.phone} name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="98xxxxxxxx" required aria-invalid={Boolean(fields.phone)} />
           {fields.phone && <em>{fields.phone}</em>}
         </label>
         <label className={s.field}>
           <span>Email</span>
-          <input name="email" type="email" autoComplete="email" required aria-invalid={Boolean(fields.email)} />
+          <input defaultValue={member?.email} readOnly={Boolean(member?.email)} name="email" type="email" autoComplete="email" required aria-invalid={Boolean(fields.email)} />
           {fields.email && <em>{fields.email}</em>}
         </label>
         {(booking.extraFields ?? []).map((f) => (

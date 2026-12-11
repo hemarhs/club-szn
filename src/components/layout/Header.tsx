@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { navigation, site } from "@/data/site";
 import { Logo } from "@/components/ui/Logo";
-import { ArrowRight, Instagram } from "@/components/ui/Icons";
+import { ArrowRight, Instagram, User } from "@/components/ui/Icons";
 import { LocalTime } from "@/components/fx/LocalTime";
 import { lockScroll } from "@/lib/scrollLock";
 import { cx } from "@/lib/format";
@@ -24,7 +24,8 @@ function Roll({ children }: { children: string }) {
 const easeIO = [0.76, 0, 0.24, 1] as const;
 const ease = [0.16, 1, 0.3, 1] as const;
 
-export function Header({ logoSrc }: { logoSrc: string | null }) {
+type AccountLink = { label: string; href: string; initial?: string };
+export function Header({ logoSrc, account = {label:"Sign in",href:"/login"} }: { logoSrc: string | null; account?:AccountLink }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -108,6 +109,7 @@ export function Header({ logoSrc }: { logoSrc: string | null }) {
           </nav>
 
           <div className={s.right}>
+            <Link className={cx(s.ig,s.account)} href={account.href} aria-label={account.label} title={account.label}>{account.initial || <User />}</Link>
             <a href={site.social.instagram.url} target="_blank" rel="noopener noreferrer" className={s.ig} aria-label="CLUB SZN on Instagram">
               <Instagram />
             </a>
@@ -154,7 +156,7 @@ export function Header({ logoSrc }: { logoSrc: string | null }) {
             </div>
             <nav aria-label="Mobile" className={s.mNav}>
               <ul className={s.mList}>
-                {navigation.map((item, i) => {
+                {[...navigation,account].map((item, i) => {
                   const active = isActive(item.href);
                   return (
                     <li key={item.href} className={s.mItem}>

@@ -1,4 +1,5 @@
 import "server-only";
+import { getMember, memberAuthReady } from "./member-auth";
 import { z } from "zod";
 import { db, jsonb, type Sql, type Tx } from "./db";
 import crypto from "node:crypto";
@@ -70,7 +71,7 @@ export async function expireStaleHolds(sql: Sql = db()) {
   if (!rows.length) return 0;
   const ids = rows.map((r) => r.booking_id);
   const details = await sql<{ id: string; code: string; name: string; email: string; title: string }[]>`
-    select b.id, b.code, c.name, c.email, e.title from bookings b
+    select b.id, b.code, c.name, coalesce(c.email, to_jsonb(b)->>'receipt_email') as email, e.title from bookings b
       join customers c on c.id = b.customer_id join events e on e.id = b.event_id
      where b.id = any(${ids}::uuid[])`;
   const pay = await getSetting("payment", sql);
@@ -119,6 +120,9 @@ export type PublicBookingCategory = {
 
 export async function createBooking(raw: unknown) {
   const input = bookingInput.parse(raw);
+  const member = await getMember();
+  if(memberAuthReady() && !member) throw new UserError("Sign in to book your pass.");
+  if (member?.email) input.email = member.email;
   const { ip, userAgent } = await requestMeta();
   if (!(await rateLimit(`booking:${ip}`, 8, 600)).allowed) {
     throw new UserError("Too many booking attempts from this connection. Please wait a few minutes.", "rate-limited");
@@ -190,20 +194,28 @@ export async function createBooking(raw: unknown) {
         );
       }
 
-      const [customer] = await tx<{ id: string }[]>`
-        insert into customers (name, email, phone) values (${input.name}, ${input.email}, ${input.phone})
-        on conflict (lower(email)) do update set name = excluded.name, phone = excluded.phone, updated_at = now()
-        returning id`;
+      const [customer] = member
+        ? await tx<{ id: string }[]>`
+            update customers set name=${input.name}, phone=${input.phone}, updated_at=now()
+            where id=${member.id} and auth_user_id=${member.auth_user_id} returning id`
+        : await tx<{ id: string }[]>`
+            insert into customers (name, email, phone) values (${input.name}, ${input.email}, ${input.phone})
+            on conflict (lower(email)) do update set
+              name = case when customers.auth_user_id is null then excluded.name else customers.name end,
+              phone = case when customers.auth_user_id is null then excluded.phone else customers.phone end,
+              updated_at = now()
+            returning id`;
+      if (!customer) throw new UserError("Sign in again to complete your booking.");
 
       const code = await newBookingCode(tx);
       const amount = cat.price_paise * input.quantity; // computed on the server, never from the browser
       const holdMinutes = Math.min(Math.max(Number(pay.holdMinutes) || 5, 2), 60);
       const [b] = await tx<{ id: string; hold_expires_at: Date }[]>`
         insert into bookings (id, code, access_hash, idempotency_key, event_id, ticket_category_id, customer_id,
-                              quantity, unit_price_paise, amount_paise, hold_expires_at, extra)
+                              quantity, unit_price_paise, amount_paise, hold_expires_at, extra, receipt_email)
         values (${bookingId}, ${code}, ${sha256(token)}, ${input.idempotencyKey}, ${event.id}, ${cat.id}, ${customer.id},
                 ${input.quantity}, ${cat.price_paise}, ${amount},
-                now() + make_interval(mins => ${holdMinutes}), ${jsonb(allowedExtra)}::jsonb)
+                now() + make_interval(mins => ${holdMinutes}), ${jsonb(allowedExtra)}::jsonb, ${input.email})
         returning id, hold_expires_at`;
       await tx`insert into payments (booking_id, amount_paise) values (${b.id}, ${amount})`;
       await bookingHistory(tx, b.id, "created", `Booking created. ${input.quantity} × ${cat.name} held for ${holdMinutes} minutes.`);
@@ -284,7 +296,7 @@ export async function getCustomerBooking(code: string, token: string) {
   >`
     select b.id, b.code, b.access_hash, b.status, b.quantity, b.amount_paise, b.unit_price_paise, b.hold_expires_at,
            b.late_payment, b.created_at, b.confirmed_at, b.refund_status,
-           c.name as customer_name, c.email as customer_email, c.phone as customer_phone,
+           c.name as customer_name, coalesce(c.email, to_jsonb(b)->>'receipt_email') as customer_email, c.phone as customer_phone,
            e.title as event_title, e.slug as event_slug, e.starts_at as event_starts_at, e.time_label as event_time_label,
            e.venue as event_venue, e.city as event_city, e.poster_url as event_poster, e.cover_url as event_cover,
            e.accent as event_accent, t.name as category_name, t.admits as category_admits
@@ -330,7 +342,7 @@ export async function submitPayment(args: {
           customer_name: string; customer_email: string; customer_phone: string; event_title: string }[]
       >`
         select b.id, b.code, b.access_hash, b.status, b.hold_expires_at, b.amount_paise,
-               c.name as customer_name, c.email as customer_email, c.phone as customer_phone, e.title as event_title
+               c.name as customer_name, coalesce(c.email, to_jsonb(b)->>'receipt_email') as customer_email, c.phone as customer_phone, e.title as event_title
           from bookings b join customers c on c.id = b.customer_id join events e on e.id = b.event_id
          where b.code = ${args.code}
          for update of b`;
@@ -444,7 +456,7 @@ async function lockPayment(tx: Tx, paymentId: string) {
   >`
     select p.id as payment_id, p.status as payment_status, p.utr, b.id as booking_id, b.code,
            b.status as booking_status, b.inventory_state, b.quantity, b.amount_paise, b.ticket_category_id,
-           b.event_id, c.name as customer_name, c.email as customer_email, c.phone as customer_phone,
+           b.event_id, c.name as customer_name, coalesce(c.email, to_jsonb(b)->>'receipt_email') as customer_email, c.phone as customer_phone,
            e.title as event_title, e.starts_at as event_starts_at, t.name as category_name, t.admits, b.access_hash
       from payments p
       join bookings b on b.id = p.booking_id
@@ -641,7 +653,7 @@ export async function cancelBooking(admin: AdminSession, bookingId: string, reas
     const [b] = await tx<
       { id: string; code: string; status: string; inventory_state: string; quantity: number; ticket_category_id: string;
         name: string; email: string; title: string }[]
-    >`select b.id, b.code, b.status, b.inventory_state, b.quantity, b.ticket_category_id, c.name, c.email, e.title
+    >`select b.id, b.code, b.status, b.inventory_state, b.quantity, b.ticket_category_id, c.name, coalesce(c.email, to_jsonb(b)->>'receipt_email') as email, e.title
         from bookings b join customers c on c.id = b.customer_id join events e on e.id = b.event_id
        where b.id = ${bookingId} for update of b`;
     if (!b) throw new UserError("Booking not found.", "not-found");

@@ -8,7 +8,7 @@ Built with **Next.js 16 (App Router) + TypeScript + Framer Motion**. Styling is 
 
 ## Run it locally
 
-You need **Node.js 20.9 or newer** (Node 22 LTS recommended): https://nodejs.org
+You need **Node.js 22 or newer** (Node 22 LTS recommended): https://nodejs.org
 
 ```bash
 cd club-szn1          # this folder
@@ -60,6 +60,10 @@ Extra scripts: `npm run db:migrate`, `npm run admin:create`, `npm run typecheck`
 | `/memories` | All past-event galleries |
 | `/memories/[slug]` | Full gallery for one event (e.g. `/memories/diwali-szn`): photos, videos, reels, highlights |
 | `/contact` | Contact channels + contact form |
+| `/login`, `/auth/callback` | Member email-code and Google sign-in |
+| `/account`, `/account/tickets` | Member tickets, full-screen QR codes and ticket image downloads |
+| `/account/bookings`, `/account/profile` | Booking history, payment details and member contact information |
+| `/admin/login`, `/admin` | Staff password sign-in and the role-based dashboard |
 
 ---
 
@@ -160,25 +164,11 @@ Formspree form URL, or your own API route. Logic lives in `src/features/contact/
 
 ---
 
-## Future booking, tickets and payments
+## Member accounts and tickets
 
-No booking, payment or ticket logic is live, and the site never fakes a booking.
-The structure for it is in place:
+Members use the account button in the header to sign in. Once they verify their email, their existing bookings and issued tickets appear in their account. They can view a QR at the door, save a pass as a PNG, or reopen a booking to check payment status. New members see an empty account until they book.
 
-* `src/features/booking/types.ts`: passes (`general`, `couple`, `group`, `vip`),
-  ticket tiers, booking and waitlist records, QR ticket code field.
-* `src/features/booking/provider.ts`: the single `BookingProvider` interface
-  (`createBooking`, `joinWaitlist`, `getBooking`). Today it is a "not configured"
-  provider that always refuses honestly. Implement it against your chosen backend
-  (e.g. Razorpay + a database, or a ticketing partner) and swap it in.
-* `src/features/booking/BookingPanel.tsx`: the event-page CTA area. Each event's
-  `booking.mode` drives it: `coming-soon`, `waitlist`, `tickets`, or `closed`
-  (past events → "Explore Memories"). Ticket tiers with `priceInr: null` show "Price TBA".
-  An `externalUrl` links out to a ticketing partner if you use one.
-
-Accounts, booking history, digital/QR tickets, admin dashboard and door check-in can be
-added as new routes (e.g. `src/app/account`, `src/app/admin`) plus Next.js route
-handlers, without changing the existing pages.
+Email-code and Google sign-in use Supabase Auth. Staff can sign in with their existing password. Operators can also link a verified Supabase identity to an existing staff role. Configuration and linking instructions are in the [setup guide](docs/ADMIN_SETUP.md#member-accounts-and-team-sign-in).
 
 ---
 
