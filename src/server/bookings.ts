@@ -307,8 +307,8 @@ export async function getCustomerBooking(code: string, token: string) {
      where b.code = ${code}`;
   if (!b || !safeEqual(b.access_hash, sha256(token))) return null;
   const [payment] = await sql<
-    { id: string; status: string; utr: string | null; submitted_at: Date | null; rejection_reason: string | null }[]
-  >`select id, status, utr, submitted_at, rejection_reason from payments where booking_id = ${b.id}
+    { id: string; status: string; utr: string | null; submitted_at: Date | null; verified_at: Date | null; rejection_reason: string | null }[]
+  >`select id, status, utr, submitted_at, verified_at, rejection_reason from payments where booking_id = ${b.id}
      order by created_at desc limit 1`;
   const { access_hash: _omit, ...booking } = b;
   void _omit;
@@ -435,6 +435,7 @@ async function lockPayment(tx: Tx, paymentId: string) {
     {
       payment_id: string;
       payment_status: string;
+      payment_amount: number;
       utr: string | null;
       booking_id: string;
       code: string;
@@ -454,7 +455,7 @@ async function lockPayment(tx: Tx, paymentId: string) {
       access_hash: string;
     }[]
   >`
-    select p.id as payment_id, p.status as payment_status, p.utr, b.id as booking_id, b.code,
+    select p.id as payment_id, p.status as payment_status, p.amount_paise as payment_amount, p.utr, b.id as booking_id, b.code,
            b.status as booking_status, b.inventory_state, b.quantity, b.amount_paise, b.ticket_category_id,
            b.event_id, c.name as customer_name, coalesce(c.email, to_jsonb(b)->>'receipt_email') as customer_email, c.phone as customer_phone,
            e.title as event_title, e.starts_at as event_starts_at, t.name as category_name, t.admits, b.access_hash
@@ -487,7 +488,7 @@ async function issueTickets(tx: Tx, r: Awaited<ReturnType<typeof lockPayment>>) 
   return n;
 }
 
-export async function verifyPayment(admin: AdminSession, paymentId: string, note?: string | null) {
+export async function verifyPayment(admin: AdminSession, paymentId: string, receivedPaise: number, note?: string | null) {
   const sql = db();
   const { ip } = await requestMeta();
   let notifIds: string[] = [];
@@ -497,6 +498,8 @@ export async function verifyPayment(admin: AdminSession, paymentId: string, note
     if (!["verification_pending", "payment_submitted"].includes(r.payment_status)) {
       throw new UserError(`A payment that is "${r.payment_status.replace(/_/g, " ")}" can't be verified.`, "invalid-state");
     }
+    if (receivedPaise !== r.amount_paise || receivedPaise !== r.payment_amount)
+      throw new UserError("The amount received must match the full booking total before tickets can be issued.", "amount-mismatch");
     if (!r.utr) throw new UserError("No UTR was submitted for this payment.", "invalid-state");
     if (["cancelled", "confirmed"].includes(r.booking_status)) {
       throw new UserError(`Booking ${r.code} is ${r.booking_status}. It can't be confirmed again.`, "invalid-state");
@@ -535,7 +538,7 @@ export async function verifyPayment(admin: AdminSession, paymentId: string, note
       entityId: r.payment_id,
       summary: `${r.code} · ${inr(r.amount_paise)} · UTR ${r.utr}${r.inventory_state === "released" ? " (late payment)" : ""}`,
       before: { payment: r.payment_status, booking: r.booking_status },
-      after: { payment: "verified", booking: "confirmed", tickets: count },
+      after: { payment: "verified", booking: "confirmed", tickets: count, receivedPaise },
       ip,
     });
     await audit(tx, admin, { action: "tickets.issued", entityType: "booking", entityId: r.booking_id, summary: `${count} ticket(s) for ${r.code}`, ip });

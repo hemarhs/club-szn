@@ -81,5 +81,5 @@ export async function putSetting<K extends keyof SettingsMap>(
 
 /** Payments can be taken only when the merchant's real UPI details are configured. */
 export function paymentReady(p: PaymentSettings) {
-  return Boolean(p.acceptingPayments && p.upiId && p.merchantName && p.qrImagePath);
+  return Boolean(p.acceptingPayments && p.upiId && p.merchantName);
 }

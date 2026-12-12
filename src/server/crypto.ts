@@ -103,3 +103,8 @@ export function parseTicketPayload(raw: string): ParsedTicket | null {
   if (p) return { code: `TKT-${p[1]}-${p[2]}`, signed: false, validSignature: false };
   return null;
 }
+
+/** A receipt grants access only to the public payment summary. */
+export function receiptSignature(paymentId: string) {
+  return crypto.createHmac("sha256", ticketSecret()).update("receipt:" + paymentId).digest("base64url");
+}

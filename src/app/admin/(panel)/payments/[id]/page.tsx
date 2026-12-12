@@ -143,6 +143,9 @@ export default async function PaymentDetail({ params }: { params: Promise<{ id: 
                   submitLabel="Yes, verify and issue tickets"
                 >
                   <input type="hidden" name="payment_id" value={p.id} />
+                  <Field label="Amount received on your statement (₹)">
+                    <input className={s.input} type="number" name="receivedAmount" inputMode="decimal" min="0" step="0.01" required />
+                  </Field>
                   <Field label="Internal note (optional)">
                     <input className={s.input} name="note" maxLength={2000} placeholder="e.g. Matched in HDFC statement" />
                   </Field>

@@ -78,7 +78,7 @@ export async function BookingPanel({ eventSlug, eventTitle, booking, hasMemories
         <p className={s.title}>Get your pass.</p>
         <TicketSelector eventSlug={eventSlug} booking={booking} signInRequired={memberAuthReady() && !member} member={member?{name:member.name,email:member.email,phone:member.phone}:null} />
         <p className={s.note}>
-          Pay by UPI to CLUB SZN&apos;s official merchant QR. Your booking is confirmed and tickets are issued only after our team
+          Pay by UPI using the QR for your booking. Your booking is confirmed and tickets are issued only after our team
           verifies the payment.
         </p>
       </aside>

@@ -18,9 +18,12 @@ export async function memberBookings() {
       refund_status: string;
       created_at: Date;
       utr: string | null;
+      receipt_id: string | null;
     }[]
   >`
     select b.id,b.code,e.title,tc.name category,b.quantity,b.amount_paise,b.status,b.refund_status,b.created_at,
+      (select p.id from payments p where p.booking_id=b.id and p.verified_at is not null
+        and p.status in ('verified','refund_pending','refunded')) receipt_id,
       (select p.utr from payments p where p.booking_id=b.id and p.utr is not null order by p.created_at desc limit 1) utr
     from bookings b join customers c on c.id=b.customer_id join events e on e.id=b.event_id
     join ticket_categories tc on tc.id=b.ticket_category_id where c.auth_user_id=${member.auth_user_id}

@@ -16,7 +16,10 @@ export async function verifyPaymentAction(fd: FormData): Promise<ActionResult<nu
   let msg = "Payment verified. Booking confirmed and tickets issued.";
   const r = await run(async () => {
     const admin = await authorize("payments.verify");
-    const out = await verifyPayment(admin, uuid.parse(fd.get("payment_id")), String(fd.get("note") ?? "").slice(0, 2000));
+    const amount = z.string().trim().regex(/^\d{1,8}(?:\.\d{1,2})?$/, "Enter the amount received in rupees.").parse(fd.get("receivedAmount"));
+    const [rupees, fraction = ""] = amount.split(".");
+    const receivedPaise = Number(rupees) * 100 + Number(fraction.padEnd(2, "0"));
+    const out = await verifyPayment(admin, uuid.parse(fd.get("payment_id")), receivedPaise, String(fd.get("note") ?? "").slice(0, 2000));
     if (out.already) msg = "This payment was already verified. Nothing was changed.";
     revalidatePath("/", "layout");
     return null;

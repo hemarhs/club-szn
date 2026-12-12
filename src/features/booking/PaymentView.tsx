@@ -9,13 +9,12 @@ type Props = {
   token: string;
   mode: "pay" | "expired";
   amountLabel: string;
-  amountRupees: string;
+  request: { href: string; image: string } | null;
   holdExpiresAt: string;
   serverNow: string;
   holdMinutes: number;
   merchantName: string | null;
   upiId: string | null;
-  qrUrl: string | null;
   instructions: string | null;
 };
 
@@ -49,11 +48,6 @@ export function PaymentView(p: Props) {
   const mm = String(Math.floor(left / 60000)).padStart(2, "0");
   const ss = String(Math.floor((left % 60000) / 1000)).padStart(2, "0");
   const total = Math.max(1, p.holdMinutes) * 60000;
-
-  const upiLink =
-    p.upiId && p.merchantName
-      ? `upi://pay?pa=${encodeURIComponent(p.upiId)}&pn=${encodeURIComponent(p.merchantName)}&am=${p.amountRupees}&cu=INR&tn=${encodeURIComponent(p.code)}`
-      : null;
 
   if (expired) {
     return (
@@ -100,11 +94,12 @@ export function PaymentView(p: Props) {
           </div>
         </div>
 
+        {!p.request && <p className={s.inlineNote}>Payment details are unavailable. Contact the club before paying.</p>}
         <div className={s.payGrid}>
           <div className={s.qr}>
-            {p.qrUrl ? (
+            {p.request ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.qrUrl} alt={`Official CLUB SZN UPI QR code for ${p.merchantName ?? "the merchant"}`} />
+              <img src={p.request.image} alt={`Pay ${p.amountLabel} for booking ${p.code}`} />
             ) : null}
           </div>
           <div className={s.stack}>
@@ -125,12 +120,11 @@ export function PaymentView(p: Props) {
             {p.upiId && (
               <div className={s.upi}>
                 <code>{p.upiId}</code>
-                <CopyButton value={p.upiId} />
               </div>
             )}
-            {upiLink && (
-              <a className={`btn btn--ghost ${s.mobileOnly}`} href={upiLink}>
-                Open in a UPI app
+            {p.request && (
+              <a className={`btn btn--ghost ${s.mobileOnly}`} href={p.request.href}>
+                Pay {p.amountLabel} in a UPI app
               </a>
             )}
           </div>
@@ -138,7 +132,7 @@ export function PaymentView(p: Props) {
 
         <ol className={s.steps}>
           <li>Open Google Pay, PhonePe, Paytm, BHIM or any UPI app.</li>
-          <li>Scan the official CLUB SZN merchant QR code above (or pay to the UPI ID).</li>
+          <li>Scan the QR above or use the payment button on your phone. Both include your booking total.</li>
           <li>Check that the merchant name is {p.merchantName ?? "CLUB SZN"} and the amount is exactly {p.amountLabel}.</li>
           <li>Complete the payment in your UPI app.</li>
           <li>Return to this page.</li>
@@ -156,27 +150,6 @@ export function PaymentView(p: Props) {
         <UtrForm code={p.code} token={p.token} />
       </div>
     </section>
-  );
-}
-
-function CopyButton({ value }: { value: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      className={s.copy}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setDone(true);
-          setTimeout(() => setDone(false), 1800);
-        } catch {
-          /* clipboard blocked: the ID is visible to copy by hand */
-        }
-      }}
-    >
-      {done ? "Copied" : "Copy"}
-    </button>
   );
 }
 
