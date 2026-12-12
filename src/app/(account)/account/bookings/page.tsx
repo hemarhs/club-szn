@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PaymentReceipt } from "@/features/booking/PaymentReceipt";
 import { memberBookings } from "@/server/member-records";
 import { bookingToken } from "@/server/crypto";
 import { dateTime, inr } from "@/lib/money";
@@ -50,6 +51,7 @@ export default async function Bookings() {
           >
             View booking →
           </Link>
+          {b.receipt_id && <PaymentReceipt id={b.receipt_id} />}
         </article>
       ))}
     </section>

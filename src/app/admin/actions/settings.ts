@@ -38,13 +38,6 @@ export async function savePaymentSettingsAction(fd: FormData): Promise<ActionRes
           .max(100)
           .refine((x) => x === "" || /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,64}$/.test(x), "UPI ID looks like name@bank")
           .transform((x) => (x === "" ? null : x)),
-        qrImagePath: z
-          .string()
-          .trim()
-          .max(200)
-          .refine((x) => x === "" || /^merchant\/[0-9]{6}\/[a-f0-9]{24}\.(jpg|png|webp|avif)$/.test(x), "Upload the QR image here")
-          .transform((x) => (x === "" ? null : x)),
-        qrUrl: z.string().optional(),
         instructions: optText(600),
         holdMinutes: z.coerce.number().int().min(2, "At least 2 minutes").max(60, "At most 60 minutes"),
         supportPhone: phone,
@@ -56,15 +49,15 @@ export async function savePaymentSettingsAction(fd: FormData): Promise<ActionRes
     const next = {
       merchantName: v.merchantName,
       upiId: v.upiId,
-      qrImagePath: v.qrImagePath ?? (v.qrUrl ? before.qrImagePath : null),
+      qrImagePath: before.qrImagePath,
       instructions: v.instructions,
       holdMinutes: v.holdMinutes,
       supportPhone: v.supportPhone,
       supportEmail: v.supportEmail,
       acceptingPayments: v.acceptingPayments,
     };
-    if (next.acceptingPayments && (!next.upiId || !next.merchantName || !next.qrImagePath)) {
-      throw new UserError("To accept payments, add the merchant name, UPI ID and the official QR image first.", "validation");
+    if (next.acceptingPayments && (!next.upiId || !next.merchantName)) {
+      throw new UserError("To accept payments, add the merchant name and UPI ID first.", "validation");
     }
     const { ip } = await requestMeta();
     await db().begin(async (tx) => {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePage } from "@/server/auth";
 import { db } from "@/server/db";
 import { getSetting, paymentReady } from "@/server/settings";
-import { publicUrl, storageDriver } from "@/server/storage";
+import { storageDriver } from "@/server/storage";
 import { emailConfigured } from "@/server/notify";
 import { dateTime } from "@/lib/money";
 import { GRANTABLE, PERMISSIONS, ROLE_LABEL, ROLE_PERMISSIONS, ROLES } from "@/lib/permissions";
@@ -60,7 +60,7 @@ async function PaymentTab() {
       <Panel title="UPI merchant details" meta="Shown to customers on the payment page">
         {!ready && (
           <Notice tone="warn" title="Customers can't book yet">
-            Enter CLUB SZN’s official merchant name, UPI ID and upload the merchant QR code from your bank/UPI provider, then switch on “Accept payments”.
+            Enter CLUB SZN’s official merchant name and UPI ID, then switch on “Accept payments”.
           </Notice>
         )}
         <ActionForm action={savePaymentSettingsAction} submitLabel="Save payment settings">
@@ -71,9 +71,6 @@ async function PaymentTab() {
             <Field label="Merchant UPI ID" help="e.g. clubszn@okaxis. Never a personal ID unless that's the official account.">
               <input className={s.input} name="upiId" defaultValue={p.upiId ?? ""} maxLength={100} autoComplete="off" />
             </Field>
-            <div className={s.span2}>
-              <ImageUpload name="qrUrl" pathName="qrImagePath" folder="merchant" label="Official merchant QR code" defaultValue={p.qrImagePath ? publicUrl(p.qrImagePath) : null} aspect="1 / 1" allowPath={false} help="Upload the QR image exactly as issued. Customers scan this to pay." />
-            </div>
             <Field label="Payment window (minutes)" help="How long tickets are held while the customer pays. Default 5.">
               <input className={s.input} type="number" name="holdMinutes" min={2} max={60} defaultValue={p.holdMinutes} />
             </Field>
@@ -94,7 +91,7 @@ async function PaymentTab() {
       </Panel>
       <Panel title="How verification works">
         <p className={s.muted}>
-          A static UPI QR doesn’t tell the website when money arrives. Customers enter their UTR after paying, and your team matches it against the merchant account under
+          The checkout QR includes the booking total and payment reference. Customers enter their UTR after paying, and your team matches it against the merchant account under
           Payments. Only verified payments confirm bookings, issue tickets and count as revenue.
         </p>
         <p className={s.muted}>

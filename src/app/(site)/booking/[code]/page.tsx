@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { isDbConfigured } from "@/server/db";
 import { getCustomerBooking } from "@/server/bookings";
 import { getSetting } from "@/server/settings";
-import { publicUrl } from "@/server/storage";
+import { paymentRequest } from "@/server/payment-qr";
+import { PaymentReceipt } from "@/features/booking/PaymentReceipt";
 import { findAsset } from "@/lib/media";
 import { dateOnly, dateTime, inr } from "@/lib/money";
 import { BOOKING_STATUS } from "@/lib/status";
@@ -35,6 +36,10 @@ export default async function BookingPage({ params, searchParams }: Props) {
       : b.status === "expired" && !b.late_payment && p?.status === "expired"
         ? "expired"
         : "status";
+
+  const request = view === "pay" && p && pay.upiId && pay.merchantName
+    ? await paymentRequest(pay.upiId, pay.merchantName, p.id, b.code, b.amount_paise)
+    : null;
 
   let state: { tone: string; title: string; body: string } | null = null;
   if (b.status === "payment_submitted") {
@@ -94,19 +99,19 @@ export default async function BookingPage({ params, searchParams }: Props) {
               )}
             </div>
           )}
+          {p?.verified_at && <PaymentReceipt id={p.id} />}
           {view !== "status" && (
             <PaymentView
               code={b.code}
               token={k ?? ""}
               mode={view}
               amountLabel={inr(b.amount_paise)}
-              amountRupees={(b.amount_paise / 100).toFixed(2)}
+              request={request}
               holdExpiresAt={b.hold_expires_at.toISOString()}
               serverNow={new Date().toISOString()}
               holdMinutes={pay.holdMinutes}
               merchantName={pay.merchantName}
               upiId={pay.upiId}
-              qrUrl={pay.qrImagePath ? publicUrl(pay.qrImagePath) : null}
               instructions={pay.instructions}
             />
           )}

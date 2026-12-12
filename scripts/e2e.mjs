@@ -69,10 +69,11 @@ async function login(page, email, password) {
   await page.fill('input[name="password"]', password);
   await page.click('button[type="submit"]');
 }
-async function confirmDialog(page, trigger, submit) {
+async function confirmDialog(page, trigger, submit, receivedAmount) {
   await page.getByRole("button", { name: trigger, exact: true }).first().click();
   const dlg = page.locator("dialog[open]");
   await dlg.waitFor();
+  if (receivedAmount) await dlg.locator('input[name="receivedAmount"]').fill(receivedAmount);
   await dlg.getByRole("button", { name: submit, exact: true }).click();
   await dlg.waitFor({ state: "detached" }).catch(() => {});
   await page.waitForTimeout(400);
@@ -108,6 +109,11 @@ async function notFoundPage(url) {
   const r = await fetch(url, { redirect: "manual" });
   const html = await r.text();
   return { status: r.status, html, notFound: r.status === 404 || /NEXT_HTTP_ERROR_FALLBACK;404|not found|could not be found/i.test(html) };
+}
+async function decodeQr(image) {
+  const src = await image.getAttribute("src");
+  const png = require("pngjs").PNG.sync.read(Buffer.from(src.split(",")[1], "base64"));
+  return require("jsqr")(new Uint8ClampedArray(png.data), png.width, png.height)?.data;
 }
 async function category() {
   const [c] = await sql`select c.* from ticket_categories c join events e on e.id = c.event_id where e.slug = ${SLUG}`;
@@ -186,20 +192,10 @@ try {
     eq(await cp.getByRole("button", { name: /Continue to payment/ }).count(), 0, "checkout button count");
   });
 
-  // Clearly labelled TEST merchant details, written to the local database only. The QR image encodes
-// a plain "test only" string, not a payment address, and lives in the dev-only local storage folder.
-const TEST_QR = "merchant/000000/e2e0000000000000000000aa.png";
-{
-  const fs = await import("node:fs/promises");
-  const QRCode = require("qrcode");
-  const file = `.data/storage/media/${TEST_QR}`;
-  await fs.mkdir(file.slice(0, file.lastIndexOf("/")), { recursive: true });
-  await QRCode.toFile(file, "E2E TEST ONLY - NOT A PAYMENT QR", { width: 400 });
-}
   await sql`update settings set value = value || ${sql.json({
     merchantName: "TEST MERCHANT (e2e)",
     upiId: "test-merchant@e2e",
-    qrImagePath: TEST_QR,
+    qrImagePath: null,
     acceptingPayments: true,
     holdMinutes: 5,
   })} where key = 'payment'`;
@@ -212,6 +208,12 @@ const TEST_QR = "merchant/000000/e2e0000000000000000000aa.png";
     const c = await category();
     eq(c.reserved, 2, "reserved seats");
     await cp.getByText("test-merchant@e2e").first().waitFor();
+    const link = new URL(await cp.locator('a[href^="upi://pay"]').getAttribute("href"));
+    eq(link.searchParams.get("am"), "998.00", "fixed total in rupees");
+    eq(link.searchParams.get("cu"), "INR", "currency");
+    const [attempt] = await sql`select id from payments where booking_id = ${b1.b.id}`;
+    eq(link.searchParams.get("tr"), attempt.id.replaceAll("-", ""), "payment-specific reference");
+    eq(await decodeQr(cp.getByAltText(/Pay .* for booking/)), link.href, "QR matches mobile request");
     await cp.getByText(/₹998/).first().waitFor();
     const body = await cp.locator("body").innerText();
     assert(/not confirmed|verify|verification/i.test(body), "payment disclaimer shown");
@@ -221,8 +223,15 @@ const TEST_QR = "merchant/000000/e2e0000000000000000000aa.png";
 
   await step("07 Refreshing the payment page does not restart the timer", async () => {
     const before = b1.b.hold_expires_at.getTime();
-    await cp.reload();
-    await cp.waitForTimeout(500);
+    const original = await category();
+    await sql`update ticket_categories set price_paise = price_paise + 100 where id = ${original.id}`;
+    try {
+      await cp.reload();
+      const href = await cp.locator('a[href^="upi://pay"]').getAttribute("href");
+      eq(new URL(href).searchParams.get("am"), "998.00", "existing hold keeps original price");
+    } finally {
+      await sql`update ticket_categories set price_paise = ${original.price_paise} where id = ${original.id}`;
+    }
     const [b] = await sql`select hold_expires_at from bookings where id = ${b1.b.id}`;
     eq(b.hold_expires_at.getTime(), before, "hold_expires_at");
     assert(before - Date.now() <= 5 * 60_000 + 2000, "hold is at most 5 minutes");
@@ -319,8 +328,15 @@ const TEST_QR = "merchant/000000/e2e0000000000000000000aa.png";
     await ap.goto(`${BASE}/admin/payments/${p.id}`);
     const second = await admin.newPage();
     await second.goto(`${BASE}/admin/payments/${p.id}`); // opened before the first verify lands
+    await ap.getByRole("button", { name: "Verify payment", exact: true }).click();
+    const dialog = ap.locator("dialog[open]");
+    await dialog.locator('[name="receivedAmount"]').fill("997.99");
+    await dialog.getByRole("button", { name: "Yes, verify and issue tickets" }).click();
+    await dialog.getByText(/must match the full booking total/).waitFor();
+    eq((await sql`select 1 from tickets where booking_id = ${b1.b.id}`).length, 0, "mismatch issues no tickets");
+    await ap.reload();
     await shot(ap, "admin-payment-review");
-    await confirmDialog(ap, "Verify payment", "Yes, verify and issue tickets");
+    await confirmDialog(ap, "Verify payment", "Yes, verify and issue tickets", "998.00");
     const [b] = await sql`select status from bookings where id = ${b1.b.id}`;
     eq(b.status, "confirmed", "booking status");
     const t = await sql`select code from tickets where booking_id = ${b1.b.id} order by seq`;
@@ -332,7 +348,7 @@ const TEST_QR = "merchant/000000/e2e0000000000000000000aa.png";
   });
 
   await step("16 Verifying the same payment again does not create duplicate tickets", async () => {
-    await confirmDialog(b1.second, "Verify payment", "Yes, verify and issue tickets");
+    await confirmDialog(b1.second, "Verify payment", "Yes, verify and issue tickets", "998");
     const t = await sql`select 1 from tickets where booking_id = ${b1.b.id}`;
     eq(t.length, 2, "ticket count after double verify");
     const v = await sql`select 1 from payments where booking_id = ${b1.b.id} and status = 'verified'`;
@@ -341,6 +357,13 @@ const TEST_QR = "merchant/000000/e2e0000000000000000000aa.png";
   });
 
   await step("17 Customer sees QR tickets; an unpaid booking has none", async () => {
+    await cp.goto(b1.url);
+    await cp.getByText("Payment receipt QR", { exact: true }).click();
+    const receipt = await cp.getByRole("link", { name: "Open payment receipt" }).getAttribute("href");
+    eq(await decodeQr(cp.getByAltText("Scan to view the payment receipt")), BASE + receipt, "receipt QR destination");
+    await cp.goto(BASE + receipt);
+    await cp.getByText("₹998", { exact: true }).waitFor();
+    assert((await notFoundPage(BASE + receipt.split("?")[0] + "?s=invalid")).notFound, "invalid receipt denied");
     await cp.goto(b1.url.replace("?k=", "/tickets?k="));
     for (const code of ticketCodes) await cp.getByText(code).first().waitFor();
     assert((await cp.locator("svg").count()) >= 2, "QR SVGs rendered");
@@ -372,7 +395,7 @@ const TEST_QR = "merchant/000000/e2e0000000000000000000aa.png";
     const [p] = await sql`select id from payments where booking_id = ${b2.b.id} and status = 'payment_submitted'`;
     await ap.goto(`${BASE}/admin/payments/${p.id}`);
     await ap.getByText(/late/i).first().waitFor();
-    await confirmDialog(ap, "Verify payment", "Yes, verify and issue tickets");
+    await confirmDialog(ap, "Verify payment", "Yes, verify and issue tickets", "499");
     const [b] = await sql`select status from bookings where id = ${b2.b.id}`;
     eq(b.status, "confirmed", "late booking confirmed");
     const c = await category();
@@ -507,6 +530,19 @@ const TEST_QR = "merchant/000000/e2e0000000000000000000aa.png";
     }
     const [b] = await sql`select status from bookings where id = ${b1.b.id}`;
     eq(b.status, "confirmed", "booking still confirmed");
+  });
+
+  await step("28 A verified payment keeps one receipt through refunds", async () => {
+    await cp.goto(b2.url);
+    await cp.getByText("Payment receipt QR", { exact: true }).click();
+    const receipt = await cp.getByRole("link", { name: "Open payment receipt" }).getAttribute("href");
+    const [payment] = await sql`select id from payments where booking_id=${b2.b.id} and status='verified'`;
+    for (const [status, label] of [["refund_pending", "Refund pending"], ["refunded", "Refunded"]]) {
+      await sql`update payments set status=${status} where id=${payment.id}`;
+      await cp.goto(BASE + receipt);
+      await cp.getByText(label, { exact: true }).waitFor();
+      await cp.getByText(payment.id, { exact: true }).waitFor();
+    }
   });
 } finally {
   // Leave the test event archived so it never shows on the public site.

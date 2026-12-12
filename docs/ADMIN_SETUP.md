@@ -18,10 +18,10 @@ This guide covers the ticketing, UPI payment and admin system added to the websi
 | Item | Where it goes | Why |
 |---|---|---|
 | A Supabase project | Vercel env vars `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Database and file storage |
-| Two storage buckets: `media` (**public**) and `private` (**private**) | Supabase → Storage | Posters, gallery and merchant QR go in `media`. Customer payment screenshots go in `private`. |
-| `TICKET_SIGNING_SECRET` (32+ random characters) | Vercel env var | Signs ticket QR codes and customer booking links |
+| Two storage buckets: `media` (**public**) and `private` (**private**) | Supabase → Storage | Posters and gallery go in `media`. Customer payment screenshots go in `private`. |
+| `TICKET_SIGNING_SECRET` (32+ random characters) | Vercel env var | Signs ticket codes, receipt links and customer booking links |
 | `CRON_SECRET` (16+ random characters) | Vercel env var | Protects the daily housekeeping job |
-| The **official** merchant UPI ID, merchant name and the QR image issued by your bank or UPI app | Admin → Settings → Payments | Customers pay to this. Nothing is pre-filled. |
+| The **official** merchant UPI ID, merchant name | Admin → Settings → Payments | Checkout generates a UPI request for the saved booking total. |
 | Support phone or email for payment problems | Admin → Settings → Payments | Shown on the payment page |
 | Optional: a Resend account with a verified sending domain | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` | Booking, payment and ticket emails. Without it, emails are recorded as "skipped" and never reported as sent. |
 | Optional: WhatsApp Business provider | Not connected yet | WhatsApp is an integration point only. Messages are logged as "skipped". |
@@ -32,7 +32,7 @@ To generate a secret, run:
 node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ```
 
-Don't change `TICKET_SIGNING_SECRET` after launch. Changing it invalidates every issued ticket QR and booking link.
+Don't change `TICKET_SIGNING_SECRET` after launch. Changing it invalidates issued ticket codes, receipt links and booking links.
 
 ---
 
@@ -131,10 +131,11 @@ Redeploy afterwards.
 
 1. Go to **Admin → Settings → Payments**.
 2. Enter the merchant name exactly as it appears in UPI apps, and the UPI ID.
-3. Upload the QR image **exactly as issued**.
-4. Set the hold time. The default is 5 minutes, and the allowed range is 2 to 60.
-5. Add a support phone or email.
-6. Tick **Accept payments**. It can't be ticked until the UPI ID, merchant name and QR are all present.
+3. Set the hold time. The default is 5 minutes, and the allowed range is 2 to 60.
+4. Add a support phone or email.
+5. Tick **Accept payments** once the UPI ID and merchant name are set.
+
+Set `NEXT_PUBLIC_SITE_URL` to the public HTTPS origin so phone cameras open the correct receipt page.
 
 Before launch, make a ₹1 test booking with a real UPI app. Check that the amount, merchant name and UPI ID shown in the app match.
 
@@ -160,7 +161,7 @@ Before launch, make a ₹1 test booking with a real UPI app. Check that the amou
 1. The customer picks a category and quantity.
    - The **server** calculates the amount and creates a booking ID like `SZN-7KQ2MX`.
    - It holds the seats until the timer ends. Refreshing doesn't restart the timer.
-2. The payment page shows the merchant QR, UPI ID, exact amount, countdown and instructions. It also says clearly that paying does **not** confirm the booking.
+2. The payment page shows a payment-specific UPI QR, mobile payment link, UPI ID, exact amount, countdown and instructions. It also says clearly that paying does **not** confirm the booking.
 3. After paying, the customer enters the **UTR** (UPI reference number). A screenshot is optional and is supporting information only.
 4. If the timer runs out:
    - the seats are released;
@@ -171,8 +172,9 @@ Before launch, make a ₹1 test booking with a real UPI app. Check that the amou
 
 1. Open **Payments**. The default view is the queue, oldest first.
 2. Open a payment and find the **UTR and exact amount in your bank or UPI merchant statement**.
-3. To accept it, click **Verify payment** and add an optional internal note. This:
+3. To accept it, click **Verify payment** and enter the rupee amount received on the statement. The server checks it against the stored total. This:
    - confirms the booking;
+   - makes a signed receipt QR available on the booking page and in My Bookings;
    - issues one ticket per pass, each with a unique ID and QR;
    - emails the ticket link if email is connected.
 4. To refuse it, click **Reject**, give a reason (the customer sees it), and pick what happens next:
