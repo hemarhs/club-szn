@@ -1,4 +1,5 @@
 import "server-only";
+import type { SiteImages } from "@/lib/siteImages";
 import { db, jsonb, type Sql, type Tx, type Q } from "./db";
 
 export type PaymentSettings = {
@@ -37,11 +38,13 @@ export type SystemSettings = {
 type SettingsMap = {
   payment: PaymentSettings;
   brand: BrandSettings;
+  site_images: SiteImages;
   event_defaults: EventDefaults;
   system: SystemSettings;
 };
 
 const DEFAULTS: SettingsMap = {
+  site_images: {},
   payment: {
     merchantName: null,
     upiId: null,

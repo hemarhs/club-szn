@@ -121,7 +121,7 @@ async function BrandTab() {
             <input className={s.input} name="instagram" defaultValue={b.instagram ?? ""} placeholder="https://www.instagram.com/club_szn/" />
           </Field>
           <div className={s.span2}>
-            <ImageUpload name="logoPath" folder="brand" label="Logo" defaultValue={b.logoPath} aspect="1 / 1" />
+            <ImageUpload name="logoPath" folder="brand" label="Logo" help="Use a square logo for the header, footer and sign-in page." defaultValue={b.logoPath} aspect="1 / 1" />
           </div>
         </div>
       </ActionForm>

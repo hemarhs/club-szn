@@ -2,8 +2,7 @@ import Image from "next/image";
 import s from "./Logo.module.css";
 
 /**
- * Brand mark. Uses the official logo file when it exists at
- * public/assets/branding/logo.png (resolved on the server and passed in).
+ * Brand mark. The server resolves the uploaded brand logo or bundled file.
  * Until then it renders a simple typographic stand-in — it does not
  * attempt to recreate or alter the real logo.
  */

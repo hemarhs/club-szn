@@ -27,8 +27,8 @@ export async function POST(req: Request) {
       const msg = folder === "gallery" ? "Use a JPG, PNG, WebP or AVIF photo, or an MP4, WebM or MOV video." : "Use a JPG, PNG, WebP or AVIF image.";
       return NextResponse.json({ ok: false, error: msg }, { status: 415 });
     }
-    if (!size) return NextResponse.json({ ok: false, error: "The file is empty." }, { status: 400 });
-    const imageMaxBytes = folder === "gallery" ? GALLERY_PHOTO_MAX_MB * 1024 * 1024 : IMAGE_MAX_BYTES;
+    if (!Number.isSafeInteger(size) || size <= 0) return NextResponse.json({ ok: false, error: "The file is empty or has an invalid size." }, { status: 400 });
+    const imageMaxBytes = folder === "gallery" || folder === "site" ? GALLERY_PHOTO_MAX_MB * 1024 * 1024 : IMAGE_MAX_BYTES;
     if (imageExt && size > imageMaxBytes) {
       return NextResponse.json({ ok: false, error: `Photos must be ${imageMaxBytes / (1024 * 1024)} MB or smaller.` }, { status: 413 });
     }

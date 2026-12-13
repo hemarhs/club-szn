@@ -168,6 +168,7 @@ export function SmartImage({
       <Image
         src={item.src}
         alt={item.alt}
+        style={{ objectPosition: item.objectPosition }}
         fill
         sizes={sizes}
         priority={priority}

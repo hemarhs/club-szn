@@ -69,9 +69,12 @@ Extra scripts: `npm run db:migrate`, `npm run admin:create`, `npm run typecheck`
 
 ## Adding your real photos, videos and logo
 
-**Nothing on the site is a fake photo.** Every empty media slot shows a labelled
-"placeholder" box that prints the exact file path it is waiting for. Drop a file at
-that path and it replaces the placeholder automatically.
+With the database connected, Super Admins can open **Site images** at
+`/admin/site-images` to upload and position photos on Home and About. Use
+**Settings → Brand** for the logo, **Events** for covers and posters, and
+**Gallery** for event photos and videos. See the [admin guide](docs/ADMIN_SETUP.md#site-images).
+
+The following files provide the bundled defaults when an image hasn't been assigned.
 
 ```
 public/assets/

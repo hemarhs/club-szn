@@ -14,7 +14,8 @@ import { SmartImage } from "@/components/ui/Media";
 import { ArrowRight, ArrowUpRight, Instagram } from "@/components/ui/Icons";
 import { getEvent, getFeaturedEvents, getPastEvents } from "@/server/catalog";
 import { site } from "@/data/site";
-import { findAsset, resolveEvent, resolveImage } from "@/lib/media";
+import { eventVisual, resolveEvent } from "@/lib/media";
+import { sitePhotos } from "@/server/siteImages";
 import { formatEventDate } from "@/lib/format";
 import { toCardData } from "@/lib/eventCards";
 import type { MediaItem, Resolved } from "@/lib/types";
@@ -40,12 +41,11 @@ export default async function HomePage() {
     if (memories.length >= 7) break;
   }
 
-  const aboutA = resolveImage({ type: "image", src: site.assets.aboutImages[0], alt: "CLUB SZN community" });
-  const aboutB = resolveImage({ type: "image", src: site.assets.aboutImages[1], alt: "CLUB SZN event moment" });
+  const photos = await sitePhotos();
 
   return (
     <>
-      <Hero video={findAsset(site.assets.heroVideo, "video")} image={findAsset(site.assets.heroImage)} feature={featured[0]} />
+      <Hero video={photos.heroVideo} image={photos.hero} feature={featured[0]} />
 
       <Marquee items={["It's social szn", "Chennai", "Parties", "Celebrations", "Community", "Good people", "Memories", "Your SZN"]} />
 
@@ -53,6 +53,8 @@ export default async function HomePage() {
       <section id="featured" className={`section ${s.featured}`} aria-label="Featured events">
         <EventCarousel
           events={featured}
+          announcement={photos.announcement}
+          announcementPoster={photos.announcementPoster}
           eyebrow="01 — Featured"
           heading={
             <>
@@ -92,7 +94,7 @@ export default async function HomePage() {
             <Reveal className={s.figA} y={60}>
               <figure>
                 <div className={s.frame}>
-                  <SmartImage item={aboutA} sizes="(min-width: 980px) 34vw, 70vw" />
+                  <SmartImage item={photos.community} sizes="(min-width: 980px) 34vw, 70vw" />
                 </div>
                 <figcaption>Fig. 01 — The SZN community</figcaption>
               </figure>
@@ -125,7 +127,7 @@ export default async function HomePage() {
             <Reveal className={s.figB} y={100} delay={0.1}>
               <figure>
                 <div className={s.frame}>
-                  <SmartImage item={aboutB} sizes="(min-width: 980px) 26vw, 60vw" />
+                  <SmartImage item={photos.night} sizes="(min-width: 980px) 26vw, 60vw" />
                 </div>
                 <figcaption>Fig. 02 — A night out</figcaption>
               </figure>
@@ -178,7 +180,7 @@ export default async function HomePage() {
               Different nights, <em>same energy.</em>
             </h2>
           </div>
-          <Formats />
+          <Formats images={photos.formats} />
         </div>
       </section>
 
@@ -193,7 +195,7 @@ export default async function HomePage() {
           description={diwali.description}
           city={diwali.city}
           dateLabel={formatEventDate(diwali)}
-          cover={diwali.cover}
+          cover={eventVisual(diwali)}
           memories={diwali.gallery.images.slice(0, 3)}
         />
       )}

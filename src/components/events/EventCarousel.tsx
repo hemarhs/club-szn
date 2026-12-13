@@ -4,7 +4,7 @@ import Link from "next/link";
 import { animate, motion, useMotionValue, useReducedMotion, type PanInfo } from "framer-motion";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { site } from "@/data/site";
-import { EventArt, SmartImage } from "@/components/ui/Media";
+import { SmartImage } from "@/components/ui/Media";
 import { ArrowUpRight, Instagram } from "@/components/ui/Icons";
 import { cx } from "@/lib/format";
 import type { EventCardData } from "./types";
@@ -12,6 +12,8 @@ import s from "./EventCarousel.module.css";
 
 interface Props {
   events: EventCardData[];
+  announcement: EventCardData["visual"];
+  announcementPoster: EventCardData["visual"];
   /** Adds a final "next SZN, to be announced" slide that links to Instagram */
   showAnnouncementSlide?: boolean;
   heading: React.ReactNode;
@@ -36,7 +38,7 @@ function LongArrow({ dir }: { dir: "left" | "right" }) {
  * Editorial event carousel: the active event fills most of the stage and
  * the neighbours wait at the edge. Drag/swipe, arrows, keys and progress.
  */
-export function EventCarousel({ events, showAnnouncementSlide = true, heading, eyebrow = "Featured events" }: Props) {
+export function EventCarousel({ events, announcement, announcementPoster, showAnnouncementSlide = true, heading, eyebrow = "Featured events" }: Props) {
   const slides: Slide[] = [...events.map((ev) => ({ kind: "event" as const, ev })), ...(showAnnouncementSlide ? [{ kind: "next" as const }] : [])];
   const total = slides.length;
   const reduce = useReducedMotion();
@@ -159,14 +161,14 @@ export function EventCarousel({ events, showAnnouncementSlide = true, heading, e
                     data-cursor={isActive ? "Follow" : "Next"}
                   >
                     <div className={s.stage}>
-                      <EventArt title="Next SZN" accent="violet" compact bare />
+                      <SmartImage item={announcement} sizes="80vw" quiet art={{ title: "Next SZN", accent: "violet", compact: true, bare: true }} />
                     </div>
                     <div className={s.shade} />
                     <span className={s.num} aria-hidden>
                       {num}
                     </span>
                     <div className={s.poster}>
-                      <EventArt title="Next SZN" accent="violet" compact line="To be announced" />
+                      <SmartImage item={announcementPoster} sizes="300px" quiet art={{ title: "Next SZN", accent: "violet", compact: true, line: "To be announced" }} />
                     </div>
                     <div className={s.body}>
                       <span className="chip">To be announced</span>
@@ -216,7 +218,7 @@ export function EventCarousel({ events, showAnnouncementSlide = true, heading, e
                     {num}
                   </span>
                   <div className={s.poster}>
-                    <EventArt title={ev.title} accent={ev.accent} compact city={ev.place} />
+                    <SmartImage item={ev.poster} sizes="300px" quiet art={{ title: ev.title, accent: ev.accent, compact: true, city: ev.place }} />
                   </div>
                   <div className={s.body}>
                     <span className={cx("chip", ev.status === "upcoming" ? "chip--live" : "chip--past")}>

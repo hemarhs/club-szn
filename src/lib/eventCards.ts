@@ -15,6 +15,7 @@ export function toCardData(event: EventItem | ResolvedEvent, prefer: "poster" | 
     time: r.time,
     summary: r.summary,
     visual: eventVisual(r, prefer),
+    poster: eventVisual(r, "poster"),
     accent: r.accent ?? "violet",
     hasMemories: g.images.length + g.videos.length + g.reels.length > 0,
   };

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { AnimatePresence, motion, useMotionValue, useSpring } from "framer-motion";
 import { useRef, useState } from "react";
-import { EventArt, SmartImage } from "@/components/ui/Media";
+import { SmartImage } from "@/components/ui/Media";
 import { ArrowUpRight } from "@/components/ui/Icons";
 import { cx } from "@/lib/format";
 import type { EventCardData } from "./types";
@@ -91,7 +91,8 @@ export function EventIndex({ events, startAt = 1 }: { events: EventCardData[]; s
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             aria-hidden
           >
-            <EventArt key={hover} title={events[hover].title} accent={events[hover].accent} city={events[hover].place} compact />
+            <SmartImage key={hover} item={events[hover].poster} sizes="280px" quiet
+              art={{ title: events[hover].title, accent: events[hover].accent, city: events[hover].place, compact: true }} />
           </motion.div>
         )}
       </AnimatePresence>

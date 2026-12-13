@@ -196,16 +196,27 @@ Check-in Staff only see events they're assigned to. Assign them under **Events �
 | Customers | ✓ | ✓ | |
 | CSV export | ✓ | can be granted | |
 | Check-in | all events | all events | assigned events |
-| Settings, admins | ✓ | | |
+| Site images, settings, admins | ✓ | | |
 | Templates, activity log | ✓ | can be granted | |
 
 Super Admins grant the "can be granted" permissions per admin in Settings → Admins. Permissions are checked on the server for every page, action and download.
+
+### Site images
+
+Sign in as a Super Admin and open **Manage → Site images** (`/admin/site-images`). Each card names its location on Home or About. The three experience previews appear when visitors hover over a format on desktop.
+
+1. Choose a JPG, PNG, WebP or AVIF up to 25 MB. The suggested aspect ratio helps keep important details in frame.
+2. Adjust the horizontal and vertical position. The previews show how the same photo is cropped across different screen shapes. Add a short description for screen readers.
+3. Select **Save photo** on that card. Open **View Home** or **View About** to check the result. No redeploy is needed after saving.
+4. To restore the default artwork, select **Remove** and **Confirm removal**. This removes the assignment and leaves the file in storage.
+
+Use **Settings → Brand** for the shared logo, **Events** for event covers and posters, and **Gallery** for event albums and Memories.
 
 ### Gallery
 
 1. Go to **Gallery → (event)**.
 2. Add media in any of these ways:
-   - upload photos (JPG, PNG, WebP or AVIF, up to 8 MB);
+   - upload photos (JPG, PNG, WebP or AVIF, up to 25 MB);
    - upload videos (MP4, WebM or MOV, up to 200 MB);
    - add an Instagram reel link;
    - reference an existing `/assets/…` file.

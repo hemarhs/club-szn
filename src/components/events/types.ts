@@ -10,6 +10,7 @@ export interface EventCardData {
   time: string | null;
   summary: string;
   visual: Resolved<ImageItem>;
+  poster: Resolved<ImageItem>;
   hasMemories: boolean;
   accent: "gold" | "violet";
 }

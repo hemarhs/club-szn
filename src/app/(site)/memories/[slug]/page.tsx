@@ -57,7 +57,7 @@ export default async function GalleryPage({ params }: Params) {
       {/* ---------- Cover ---------- */}
       <section className={s.cover} aria-labelledby="gallery-title">
         <div className={s.coverMedia}>
-          <SmartImage item={event.cover} sizes="100vw" priority quiet art={{ title: event.title, accent, city: event.city, compact: true, bare: true }} />
+          <SmartImage item={eventVisual(event)} sizes="100vw" priority quiet art={{ title: event.title, accent, city: event.city, compact: true, bare: true }} />
         </div>
         <div className={s.coverShade} aria-hidden />
         <div className={`container ${s.coverRail}`}>
@@ -97,7 +97,7 @@ export default async function GalleryPage({ params }: Params) {
         <div className={`container ${s.intro}`}>
           <Reveal className={s.poster} y={60}>
             {event.poster ? (
-              <SmartImage item={event.poster} sizes="(min-width: 980px) 460px, 100vw" art={{ title: event.title, accent, city: event.city, line: event.tagline }} />
+              <SmartImage item={eventVisual(event, "poster")} sizes="(min-width: 980px) 460px, 100vw" art={{ title: event.title, accent, city: event.city, line: event.tagline }} />
             ) : (
               <EventArt title={event.title} accent={accent} city={event.city} line={event.tagline} />
             )}

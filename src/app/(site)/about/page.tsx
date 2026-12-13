@@ -7,7 +7,7 @@ import { ArrowRight, Instagram } from "@/components/ui/Icons";
 import { site } from "@/data/site";
 import { Formats } from "@/components/home/Formats";
 import { CityBand } from "@/components/home/CityBand";
-import { resolveImage } from "@/lib/media";
+import { sitePhotos } from "@/server/siteImages";
 import s from "./about.module.css";
 
 export const metadata: Metadata = {
@@ -33,9 +33,10 @@ const reasons = [
   ["Be part of what's next", "CLUB SZN is growing with its people. Ideas, collaborations and new faces are always welcome."],
 ];
 
-export default function AboutPage() {
-  const wide = resolveImage({ type: "image", src: site.assets.aboutImages[2], alt: "The CLUB SZN community" });
-  const portrait = resolveImage({ type: "image", src: site.assets.aboutImages[0], alt: "CLUB SZN community moment" });
+export const dynamic = "force-dynamic";
+
+export default async function AboutPage() {
+  const photos = await sitePhotos();
 
   return (
     <>
@@ -52,7 +53,7 @@ export default function AboutPage() {
 
       <Reveal className={s.bleed} y={0}>
         <div className={s.bleedFrame}>
-          <SmartImage item={wide} sizes="100vw" />
+          <SmartImage item={photos.aboutWide} sizes="100vw" priority />
         </div>
         <div className={`container ${s.bleedCap}`}>
           <span>Fig. 01 — The community</span>
@@ -110,7 +111,7 @@ export default function AboutPage() {
         <div className={`container ${s.community}`}>
           <Reveal className={s.portrait} y={60}>
             <div className={s.portraitFrame}>
-              <SmartImage item={portrait} sizes="(min-width: 980px) 40vw, 100vw" />
+              <SmartImage item={photos.aboutPortrait} sizes="(min-width: 980px) 40vw, 100vw" />
             </div>
             <p className={s.figcap}>Fig. 02 — Your people</p>
           </Reveal>
@@ -145,7 +146,7 @@ export default function AboutPage() {
               Different nights, <em>same energy.</em>
             </h2>
           </div>
-          <Formats />
+          <Formats images={photos.formats} />
         </div>
       </section>
 

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import { SmartImage } from "@/components/ui/Media";
+import type { Resolved, ImageItem } from "@/lib/types";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { useRef } from "react";
 import { site } from "@/data/site";
@@ -18,7 +19,7 @@ const ease = [0.16, 1, 0.3, 1] as const;
 
 interface Props {
   video: string | null;
-  image: string | null;
+  image: Resolved<ImageItem>;
   feature?: EventCardData;
 }
 
@@ -90,9 +91,9 @@ export function Hero({ video, image, feature }: Props) {
       {/* Atmosphere / media */}
       <motion.div className={s.bg} style={{ y: bgY, scale: bgScale }}>
         {video ? (
-          <video className={s.media} src={video} poster={image ?? undefined} autoPlay muted loop playsInline preload="metadata" aria-hidden />
-        ) : image ? (
-          <Image src={image} alt="" fill priority sizes="100vw" className={s.media} quality={75} />
+          <video className={s.media} src={video} poster={image.available ? image.src : undefined} autoPlay muted loop playsInline preload="metadata" aria-hidden />
+        ) : image.available ? (
+          <SmartImage item={image} priority sizes="100vw" imgClassName={s.media} quality={75} quiet />
         ) : (
           <LightField className={s.field} beams={7} />
         )}

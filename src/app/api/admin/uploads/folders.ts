@@ -6,4 +6,5 @@ export const UPLOAD_FOLDERS: Record<string, Permission> = {
   gallery: "gallery.manage",
   merchant: "settings.manage",
   brand: "settings.manage",
+  site: "settings.manage",
 };
