@@ -6,7 +6,6 @@ import type { Resolved, ImageItem } from "@/lib/types";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { useRef } from "react";
 import { site } from "@/data/site";
-import type { EventCardData } from "@/components/events/types";
 import { ArrowRight, ArrowUpRight } from "@/components/ui/Icons";
 import { LightField } from "@/components/fx/LightField";
 import { FitText } from "@/components/fx/FitText";
@@ -20,7 +19,7 @@ const ease = [0.16, 1, 0.3, 1] as const;
 interface Props {
   video: string | null;
   image: Resolved<ImageItem>;
-  feature?: EventCardData;
+  memory?: { title: string; slug: string };
 }
 
 /** Splits a word into letters that rise one after another. */
@@ -44,7 +43,7 @@ function Letters({ text, delay, play, step = 0.05 }: { text: string; delay: numb
   );
 }
 
-export function Hero({ video, image, feature }: Props) {
+export function Hero({ video, image, memory }: Props) {
   const ref = useRef<HTMLElement>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -128,12 +127,12 @@ export function Hero({ video, image, feature }: Props) {
 
         <div ref={contentRef} className={`container ${s.content}`}>
           <div className={s.titleCol}>
-            {feature && (
+            {memory && (
               <motion.div {...fadeIn(0.9)}>
-                <Link href={`/memories/${feature.slug}`} className={s.now} data-cursor="Relive">
+                <Link href={`/memories/${memory.slug}`} className={s.now} data-cursor="Relive">
                   <span className={s.nowDot} aria-hidden />
                   <span className={s.nowLabel}>Now showing</span>
-                  <span className={s.nowTitle}>{feature.title} — the memories</span>
+                  <span className={s.nowTitle}>{memory.title} — Memories</span>
                   <ArrowUpRight />
                 </Link>
               </motion.div>

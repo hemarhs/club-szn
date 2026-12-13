@@ -12,7 +12,7 @@ import { LightField } from "@/components/fx/LightField";
 import { RoundBadge } from "@/components/ui/RoundButton";
 import { SmartImage } from "@/components/ui/Media";
 import { ArrowRight, ArrowUpRight, Instagram } from "@/components/ui/Icons";
-import { getEvent, getFeaturedEvents, getPastEvents } from "@/server/catalog";
+import { getFeaturedEvents, getPastEvents } from "@/server/catalog";
 import { site } from "@/data/site";
 import { eventVisual, resolveEvent } from "@/lib/media";
 import { sitePhotos } from "@/server/siteImages";
@@ -28,10 +28,9 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const featured = (await getFeaturedEvents()).map((e) => toCardData(e));
-  const diwaliRaw = await getEvent("diwali-szn");
-  const diwali = diwaliRaw ? resolveEvent(diwaliRaw) : null;
-
   const past = (await getPastEvents()).map(resolveEvent);
+  const diwali = past.find((ev) => ev.slug === "diwali-szn");
+  const memory = past.find((ev) => ev.homepageMemory);
   const memories: Resolved<MediaItem>[] = [];
   for (const ev of past) {
     const imgs = [...ev.gallery.images].sort((a, b) => Number(b.available) - Number(a.available));
@@ -45,7 +44,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero video={photos.heroVideo} image={photos.hero} feature={featured[0]} />
+      <Hero video={photos.heroVideo} image={photos.hero} memory={memory && { title: memory.title, slug: memory.slug }} />
 
       <Marquee items={["It's social szn", "Chennai", "Parties", "Celebrations", "Community", "Good people", "Memories", "Your SZN"]} />
 
@@ -96,7 +95,6 @@ export default async function HomePage() {
                 <div className={s.frame}>
                   <SmartImage item={photos.community} sizes="(min-width: 980px) 34vw, 70vw" />
                 </div>
-                <figcaption>Fig. 01 — The SZN community</figcaption>
               </figure>
             </Reveal>
 
@@ -129,7 +127,6 @@ export default async function HomePage() {
                 <div className={s.frame}>
                   <SmartImage item={photos.night} sizes="(min-width: 980px) 26vw, 60vw" />
                 </div>
-                <figcaption>Fig. 02 — A night out</figcaption>
               </figure>
             </Reveal>
 

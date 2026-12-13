@@ -280,6 +280,55 @@ try {
     assert(list.includes(TITLE), "published event listed on /events");
   });
 
+  await step("Homepage Memories only promotes a selected past event, independently of featured events", async () => {
+    const slug = `past-${run}`;
+    const [past] = await sql`
+      insert into events (slug, title, status, starts_at, ends_at)
+      values (${slug}, 'Archive Night', 'published', now() - interval '2 days', now() - interval '1 day')
+      returning id`;
+    const [previous] = await sql`select value from settings where key = 'homepage_memories'`;
+    const badge = cp.locator('section[aria-labelledby="hero-title"] a[href^="/memories/"]');
+    const picker = ap.locator('#homepage-memories select');
+    const save = ap.getByRole("button", { name: "Save badge" });
+    try {
+      await sql`update events set featured = true where id = ${eventId}`;
+      await ap.goto(`${BASE}/admin/gallery`);
+      eq(await picker.locator(`option[value="${eventId}"]`).count(), 0, "upcoming event excluded");
+      await picker.selectOption(past.id);
+      await save.click();
+      await ap.getByText("Now showing · Archive Night — Memories").waitFor();
+      await cp.goto(BASE);
+      await badge.getByText("Archive Night — Memories", { exact: true }).waitFor();
+      eq(await badge.getAttribute("href"), `/memories/${slug}`, "badge target");
+      assert(await cp.locator(`#featured a[href="/events/${SLUG}"]`).count(), "upcoming event still featured");
+      await cp.goto(`${BASE}/memories/${slug}`);
+      await cp.locator("#gallery-title").waitFor();
+
+      // A stale admin form must not be able to promote a rescheduled event.
+      await sql`update events set ends_at = now() + interval '1 day', phase_override = 'past' where id = ${past.id}`;
+      await save.click();
+      await ap.getByText("Choose a published event that has already ended.").waitFor();
+      await cp.goto(BASE);
+      eq(await badge.count(), 0, "in-progress event hidden even with manual past override");
+      await sql`update events set ends_at = now() - interval '1 day', status = 'draft' where id = ${past.id}`;
+      await cp.reload();
+      eq(await badge.count(), 0, "draft hidden");
+      await sql`update events set status = 'published' where id = ${past.id}`;
+      await ap.reload();
+      eq(await picker.inputValue(), past.id, "selection persisted");
+      await picker.selectOption("");
+      await save.click();
+      await ap.locator("#homepage-memories").getByText("Hidden", { exact: true }).waitFor();
+      await cp.reload();
+      eq(await badge.count(), 0, "hidden badge never falls back to featured events");
+    } finally {
+      await sql`update events set featured = false where id = ${eventId}`;
+      await sql`update events set status = 'archived' where id = ${past.id}`;
+      if (previous) await sql`update settings set value = ${sql.json(previous.value)} where key = 'homepage_memories'`;
+      else await sql`delete from settings where key = 'homepage_memories'`;
+    }
+  });
+
   await step("05 Without merchant details, checkout stays closed", async () => {
     await cp.goto(`${BASE}/events/${SLUG}`);
     eq(await cp.getByRole("button", { name: /Continue to payment/ }).count(), 0, "checkout button count");
@@ -594,7 +643,7 @@ try {
     const sp = await ctx.newPage();
     await login(sp, email, "staff-pass-e2e-123");
     await sp.waitForURL((u) => u.pathname.startsWith("/admin") && !u.pathname.includes("/login"), { timeout: 20000 });
-    for (const path of ["/admin/payments", "/admin/settings", "/admin/site-images", "/admin/bookings"]) {
+    for (const path of ["/admin/payments", "/admin/settings", "/admin/site-images", "/admin/gallery", "/admin/bookings"]) {
       await sp.goto(`${BASE}${path}`);
       assert(sp.url().includes("/admin/denied"), `${path} should be denied, got ${sp.url()}`);
     }

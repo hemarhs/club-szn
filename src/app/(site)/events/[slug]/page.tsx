@@ -133,7 +133,6 @@ export default async function EventPage({ params }: Params) {
                 <EventArt title={event.title} accent={accent} city={event.city} line={event.tagline} />
               )}
             </Reveal>
-            <p className={s.posterCap}>Official poster</p>
           </div>
           <div className={s.storyText}>
             <Reveal>
@@ -210,7 +209,7 @@ export default async function EventPage({ params }: Params) {
                   The <em>night</em> in frames
                 </h2>
               </div>
-              {images.length > 6 && (
+              {isPast && images.length > 6 && (
                 <Link href={`/memories/${slug}`} className="link-arrow">
                   All {images.length} photos <ArrowRight />
                 </Link>

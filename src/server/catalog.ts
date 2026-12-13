@@ -22,6 +22,7 @@ type EventRow = {
   title: string;
   phase_override: "upcoming" | "past" | null;
   featured: boolean;
+  selected_memory: boolean | null;
   tagline: string | null;
   summary: string;
   description: string;
@@ -58,13 +59,22 @@ export function eventPhase(e: { phase_override: string | null; starts_at: Date |
   return end && end.getTime() < now ? "past" : "upcoming";
 }
 
+// Manual "past" labels allow undated archives, but never promote an event
+// with a future start or end as a memory on the homepage.
+export function canShowHomepageMemory(e: Pick<EventRow, "starts_at" | "ends_at" | "phase_override">, now = Date.now()) {
+  return eventPhase(e, now) === "past"
+    && (!e.starts_at || e.starts_at.getTime() <= now)
+    && (!e.ends_at || e.ends_at.getTime() <= now);
+}
+
 const loadFromDb = cache(async (): Promise<EventItem[]> => {
   const sql = db();
   const [rows, cats, media, pay] = await Promise.all([
     sql<EventRow[]>`
       select id, slug, title, phase_override, featured, tagline, summary, description, highlights, rules, venue, city,
              starts_at, ends_at, time_label, accent, cover_url, cover_alt, poster_url, poster_alt, booking_mode,
-             booking_opens_at, booking_closes_at, max_per_booking, booking_note, external_url, links, extra_fields
+             booking_opens_at, booking_closes_at, max_per_booking, booking_note, external_url, links, extra_fields,
+             id::text = (select value->>'eventId' from settings where key = 'homepage_memories') as selected_memory
         from events
        where status = 'published' and (publish_at is null or publish_at <= now())`,
     sql<{ id: string; event_id: string; name: string; kind: string; description: string | null; price_paise: number; admits: number; available: number }[]>`
@@ -109,6 +119,7 @@ const loadFromDb = cache(async (): Promise<EventItem[]> => {
       title: r.title,
       status: phase,
       featured: r.featured,
+      homepageMemory: Boolean(r.selected_memory) && canShowHomepageMemory(r),
       date: r.starts_at ? istDate(r.starts_at) : null,
       time: r.time_label || (r.starts_at ? `${istTime(r.starts_at)} onwards` : null),
       venue: r.venue,

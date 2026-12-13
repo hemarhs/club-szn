@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const event = await getEvent(slug);
-  if (!event) return {};
+  if (!event || event.status !== "past") return {};
   const visual = eventVisual(resolveEvent(event));
   const images = visual?.available ? [{ url: visual.src, alt: visual.alt }] : undefined;
   const title = `${event.title} Memories`;
@@ -46,7 +46,6 @@ export default async function GalleryPage({ params }: Params) {
   const event = resolveEvent(raw);
   const tone = slug.includes("diwali") ? "warm" : "neutral";
   const { images, videos, reels } = event.gallery;
-  const realPhotos = images.filter((i) => i.available).length;
   const realVideos = videos.filter((v) => v.available).length;
   const [first, ...rest] = event.title.split(" ");
 
@@ -140,11 +139,6 @@ export default async function GalleryPage({ params }: Params) {
             </div>
             <p className={s.hint}>Tap any frame to view it full screen</p>
           </div>
-          {images.length > 0 && realPhotos === 0 && (
-            <p className={`placeholder-note ${s.note}`}>
-              Placeholder frames: add photos to <code>public/assets/events/{slug}/images/</code>
-            </p>
-          )}
           {images.length > 0 ? (
             <GalleryGrid items={images} tone={tone} label={`${event.title} photos`} pattern={GALLERY_PATTERN} />
           ) : (

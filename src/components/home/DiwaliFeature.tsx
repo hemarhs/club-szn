@@ -117,7 +117,6 @@ export function DiwaliFeature({ slug, title, tagline, summary, description, city
               <Link href={`/memories/${slug}`} className={s.plateLink} data-cursor="View" aria-label={`${m.alt}${m.available ? "" : " (placeholder)"}`}>
                 <SmartImage item={m} tone="warm" sizes="(min-width: 980px) 24vw, 45vw" />
               </Link>
-              <span className={s.fig}>Fig. 0{i + 1}</span>
             </motion.div>
           ))}
         </div>

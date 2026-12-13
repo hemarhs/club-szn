@@ -212,6 +212,10 @@ Sign in as a Super Admin and open **Manage → Site images** (`/admin/site-image
 
 Use **Settings → Brand** for the shared logo, **Events** for event covers and posters, and **Gallery** for event albums and Memories.
 
+### Homepage Memories badge
+
+Open **Gallery → Homepage Memories badge**. Choose a published past event and select **Save badge**. The homepage shows **Event name — Memories** and links to its gallery. Choose **Hide badge** to remove it. The badge starts hidden and stays hidden while its selected event is unpublished, scheduled for later, upcoming or still running. Use **Events → Display** separately to feature events in the carousel.
+
 ### Gallery
 
 1. Go to **Gallery → (event)**.
