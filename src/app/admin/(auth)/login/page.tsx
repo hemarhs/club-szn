@@ -32,7 +32,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <Link href="/admin/forgot-password" className={s.muted} style={{ fontSize: 13 }}>
         Forgot your password?
       </Link>
-      <Link className="link-arrow" href="/login">Sign in with email code or Google →</Link>
     </>
   );
 }

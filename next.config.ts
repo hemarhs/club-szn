@@ -10,6 +10,7 @@ const supabaseHost = (() => {
 })();
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["nodemailer"],
   images: {
     formats: ["image/avif", "image/webp"],
     qualities: [60, 75, 90],

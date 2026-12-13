@@ -73,7 +73,7 @@ export async function resendConfirmationAction(fd: FormData): Promise<ActionResu
     const id = uuid.parse(fd.get("booking_id"));
     const sql = db();
     const [b] = await sql<{ id: string; code: string; status: string; quantity: number; name: string; email: string; phone: string; title: string; starts_at: Date | null; category: string; hold_expires_at: Date; amount_paise: number }[]>`
-      select b.id, b.code, b.status, b.quantity, c.name, coalesce(c.email, to_jsonb(b)->>'receipt_email') as email, c.phone, e.title, e.starts_at, t.name as category, b.hold_expires_at, b.amount_paise
+      select b.id, b.code, b.status, b.quantity, coalesce(b.extra->>'Buyer name', c.name) as name, coalesce(b.receipt_email, c.email) as email, coalesce(b.extra->>'Buyer phone', c.phone) as phone, e.title, e.starts_at, t.name as category, b.hold_expires_at, b.amount_paise
         from bookings b join customers c on c.id = b.customer_id join events e on e.id = b.event_id join ticket_categories t on t.id = b.ticket_category_id
        where b.id = ${id}`;
     if (!b) throw new UserError("Booking not found.", "not-found");

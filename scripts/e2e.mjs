@@ -3,7 +3,9 @@
 //
 //   1. Start a LOCAL Postgres, run `npm run db:migrate`, create an admin:
 //        ADMIN_PASSWORD=... npm run admin:create -- --email owner@test.local --name Owner
-//   2. Start the app:  npm run dev   (or npm run build && npm start)
+//   2. In both shells set E2E_MAIL_DIR to the same empty temporary directory.
+//      Start the local test server with DATABASE_URL set, a 32+ character TICKET_SIGNING_SECRET,
+//      GMAIL_USER=club.test@gmail.com GMAIL_APP_PASSWORD=e2e-test-only-01 NODE_OPTIONS="--import=./scripts/e2e-mail.mjs" npm run dev
 //   3. E2E_ADMIN_EMAIL=owner@test.local E2E_ADMIN_PASSWORD=... npm run test:e2e
 //
 // The script writes clearly labelled TEST data (a test event, test merchant details, test
@@ -12,6 +14,8 @@
 
 import { createRequire } from "node:module";
 import crypto from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import postgres from "postgres";
 import { loadEnv } from "./env.mjs";
 
@@ -25,8 +29,8 @@ const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL;
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD;
 const SHOTS = process.env.E2E_SCREENSHOTS || "";
 
-if (!DB_URL || !ADMIN_EMAIL || !ADMIN_PASSWORD) {
-  console.error("Set DATABASE_URL, E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD.");
+if (!DB_URL || !ADMIN_EMAIL || !ADMIN_PASSWORD || !process.env.E2E_MAIL_DIR) {
+  console.error("Set DATABASE_URL, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD and E2E_MAIL_DIR.");
   process.exit(2);
 }
 const host = new URL(DB_URL).hostname;
@@ -78,13 +82,42 @@ async function confirmDialog(page, trigger, submit, receivedAmount) {
   await dlg.waitFor({ state: "detached" }).catch(() => {});
   await page.waitForTimeout(400);
 }
+function mailbox(email) {
+  const dir = process.env.E2E_MAIL_DIR;
+  return readdirSync(dir).filter(file => file.endsWith(".json"))
+    .map(file => JSON.parse(readFileSync(path.join(dir, file), "utf8")))
+    .filter(message => message.to.includes(email));
+}
+
+async function verifyEmail(page, email) {
+  await page.fill('input[name="instagram"]', "@club_test");
+  await page.getByRole("button", { name: "Send email code" }).click();
+  await page.locator('input[name="otp"]').waitFor();
+  const message = mailbox(email).find(m => m.subject === "Your CLUB SZN checkout code");
+  assert(message, "verification email is addressed to this buyer");
+  eq(message.from, "club.test@gmail.com", "OTP sender");
+  const code = message.text.match(/Enter (\d{6})/)[1];
+  await page.fill('input[name="otp"]', code);
+  return code;
+}
+
 async function book(page, { qty = 1, name = "Test Customer", email, phone = "9876543210" }) {
   await page.goto(`${BASE}/events/${SLUG}`);
+  assert(await page.locator('input[name="email"]').count() === 0, "event page does not ask for guest details");
+  await page.getByRole("link", { name: "Buy tickets" }).click();
   for (let i = 1; i < qty; i++) await page.getByRole("button", { name: "One more" }).click();
   await page.fill('form input[name="name"]', name);
   await page.fill('form input[name="phone"]', phone);
   await page.fill('form input[name="email"]', email);
   await page.check('input[name="consent"]');
+  const code = await verifyEmail(page, email);
+  if (qty === 2) {
+    await page.fill('input[name="otp"]', code === "000000" ? "000001" : "000000");
+    await page.getByRole("button", { name: /Continue to payment/ }).click();
+    await page.getByRole("alert").filter({ hasText: /six-digit code/ }).waitFor();
+    eq((await category()).reserved, 0, "wrong code cannot hold inventory");
+    await page.fill('input[name="otp"]', code);
+  }
   await page.getByRole("button", { name: /Continue to payment/ }).click();
 }
 async function bookingFromUrl(page) {
@@ -135,6 +168,14 @@ try {
   // Clean slate for rate limits (local DB only) and payment settings off.
   await sql`delete from rate_limits`;
   await sql`update settings set value = value || '{"acceptingPayments": false}'::jsonb where key = 'payment'`;
+
+  await step("Guest routes send visitors to events and only staff have a sign-in page", async () => {
+    for (const route of ["/login", "/auth/callback", "/account", "/account/tickets"]) {
+      await cp.goto(BASE + route);
+      await cp.waitForURL(BASE + "/events");
+      eq(await cp.locator('a[href^="/login"]').count(), 0, "member login links");
+    }
+  });
 
   await step("01 Admin routes are protected; wrong password is refused", async () => {
     const r = await fetch(`${BASE}/admin/bookings`, { redirect: "manual" });
@@ -203,6 +244,8 @@ try {
   await step("06 Customer books 2 tickets; amount is computed on the server and seats are held", async () => {
     await book(cp, { qty: 2, email: `e2e-a-${run}@test.local` });
     b1 = await bookingFromUrl(cp);
+    eq(b1.b.extra.Instagram, "@club_test", "Instagram username saved on booking");
+    eq(b1.b.receipt_email, `e2e-a-${run}@test.local`, "verified recipient saved");
     eq(b1.b.amount_paise, 99800, "amount");
     eq(b1.b.status, "awaiting_payment", "booking status");
     const c = await category();
@@ -245,7 +288,7 @@ try {
 
   await step("09 Checkout can't ask for more seats than remain", async () => {
     const p = await customer.newPage();
-    await p.goto(`${BASE}/events/${SLUG}`);
+    await p.goto(`${BASE}/events/${SLUG}/checkout`);
     await p.getByText("1 left").first().waitFor();
     assert(await p.getByRole("button", { name: "One more" }).isDisabled(), "stepper capped at remaining seats");
     eq((await category()).reserved, 2, "reserved unchanged");
@@ -301,10 +344,11 @@ try {
     const [c1, c2] = [await browser.newContext(), await browser.newContext()];
     const [p1, p2] = [await c1.newPage(), await c2.newPage()];
     const fill = async (p, i) => {
-      await p.goto(`${BASE}/events/${SLUG}`);
+      await p.goto(`${BASE}/events/${SLUG}/checkout`);
       await p.fill('form input[name="name"]', `Racer ${i}`);
       await p.fill('form input[name="phone"]', `98765000${i}${i}`);
       await p.fill('form input[name="email"]', `e2e-race${i}-${run}@test.local`);
+      await verifyEmail(p, `e2e-race${i}-${run}@test.local`);
       await p.check('input[name="consent"]');
     };
     await Promise.all([fill(p1, 1), fill(p2, 2)]);
@@ -366,6 +410,33 @@ try {
     assert((await notFoundPage(BASE + receipt.split("?")[0] + "?s=invalid")).notFound, "invalid receipt denied");
     await cp.goto(b1.url.replace("?k=", "/tickets?k="));
     for (const code of ticketCodes) await cp.getByText(code).first().waitFor();
+    const confirmations = mailbox(`e2e-a-${run}@test.local`).filter(m => m.attachments?.length);
+    eq(confirmations.length, 1, "one ticket email after duplicate payment approval");
+    const [message] = confirmations;
+    eq(message.from, "club.test@gmail.com", "ticket sender");
+    eq(message.attachments.length, 2, "one email QR per issued ticket");
+    for (const code of ticketCodes) {
+      assert(message.text.includes(code) && message.html.includes("cid:" + code), "ticket ID in email");
+      const attachment = message.attachments.find(a => a.cid === code);
+      const png = require("pngjs").PNG.sync.read(Buffer.from(attachment.content, "base64"));
+      const payload = require("jsqr")(new Uint8ClampedArray(png.data), png.width, png.height)?.data;
+      const image = cp.getByRole("img", { name: "QR code for ticket " + code });
+      // Rasterize the actual ticket SVG so a sticky header or page transition cannot cover the QR.
+      const data = await image.locator("svg").evaluate(async (svg) => {
+        const size = svg.viewBox.baseVal.width * 8;
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size;
+        const qr = new Image();
+        qr.src = "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+        await qr.decode();
+        canvas.getContext("2d").drawImage(qr, 0, 0, size, size);
+        return canvas.toDataURL().split(",")[1];
+      });
+      const siteQr = require("pngjs").PNG.sync.read(Buffer.from(data, "base64"));
+      const sitePayload = require("jsqr")(new Uint8ClampedArray(siteQr.data), siteQr.width, siteQr.height)?.data;
+      assert(payload?.startsWith("SZN1." + code + "."), "email carries signed ticket code");
+      eq(payload, sitePayload, "email and site have identical scannable QR payloads");
+    }
     assert((await cp.locator("svg").count()) >= 2, "QR SVGs rendered");
     await shot(cp, "customer-tickets");
     const r = await fetch(b3.url.replace("?k=", "/tickets?k="), { redirect: "manual" });
@@ -477,7 +548,7 @@ try {
 
   await step("24 Waitlist joins are recorded without promising a ticket", async () => {
     const p = await customer.newPage();
-    await p.goto(`${BASE}/events/${SLUG}`);
+    await p.goto(`${BASE}/events/${SLUG}/checkout`);
     await p.getByText("Sold out").first().waitFor(); // every seat is sold now: the waitlist form shows directly
     await p.fill('form input[name="name"]', "Waitlist Tester");
     await p.fill('form input[name="phone"]', "9000000001");

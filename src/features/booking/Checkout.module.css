@@ -593,3 +593,9 @@
     display: none;
   }
 }
+
+.guestCheckout {
+  max-width: 46rem;
+  display: grid;
+  gap: 1.5rem;
+}

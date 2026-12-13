@@ -32,7 +32,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         <>
           {!emailConfigured() && (
             <Notice tone="warn" title="Email isn't connected">
-              Messages are recorded but not sent until RESEND_API_KEY and EMAIL_FROM are set. The delivery log shows them as “skipped”, never as sent.
+              Set GMAIL_USER and GMAIL_APP_PASSWORD to enable checkout codes and ticket emails. The log shows skipped notifications.
             </Notice>
           )}
           <Notice>

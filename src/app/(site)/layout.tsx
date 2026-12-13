@@ -1,4 +1,3 @@
-import { getMember } from "@/server/member-auth";
 import { getAdmin } from "@/server/auth";
 import { isDbConfigured } from "@/server/db";
 import { Header } from "@/components/layout/Header";
@@ -11,12 +10,10 @@ import { Preloader } from "@/components/fx/Preloader";
 /** Public website chrome: header, footer, opening sequence and smooth scroll. */
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const logoSrc = findAsset(site.assets.logo);
-  const [member, staff] = await Promise.all([getMember(), isDbConfigured() ? getAdmin() : null]);
+  const staff = isDbConfigured() ? await getAdmin() : null;
   const account = staff
     ? { label: "Backstage", href: "/admin", initial: (staff.name || staff.email)[0].toUpperCase() }
-    : member
-      ? { label: "Account", href: "/account", initial: (member.name || member.email || member.phone || "M")[0].toUpperCase() }
-      : undefined;
+    : undefined;
   return (
     <>
       <a href="#main" className="skip-link">

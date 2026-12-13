@@ -25,7 +25,7 @@ const easeIO = [0.76, 0, 0.24, 1] as const;
 const ease = [0.16, 1, 0.3, 1] as const;
 
 type AccountLink = { label: string; href: string; initial?: string };
-export function Header({ logoSrc, account = {label:"Sign in",href:"/login"} }: { logoSrc: string | null; account?:AccountLink }) {
+export function Header({ logoSrc, account = { label: "Admin sign in", href: "/admin/login" } }: { logoSrc: string | null; account?:AccountLink }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
