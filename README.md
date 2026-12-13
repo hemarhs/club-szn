@@ -203,14 +203,10 @@ Design tokens (colours, type scale, spacing, buttons) are in `src/app/globals.cs
 * Type (all via `next/font`): Archivo, condensed and heavy, for display headlines;
   Instrument Sans for body; Instrument Serif italic for editorial accents; JetBrains
   Mono for small labels, captions and indices.
-* Motion: Framer Motion for reveals, the carousel and scroll-driven sections, and
-  [Lenis](https://github.com/darkroomengineering/lenis) for smooth scrolling on desktop.
-  Everything respects `prefers-reduced-motion` (no intro, no smooth scroll, static
-  lighting). The normal system cursor is used everywhere.
+* Motion uses Framer Motion for reveals, the carousel and scroll-driven sections.
+  Scrolling is native on touchscreens, trackpads and mice.
 * Atmosphere: `src/components/fx/LightField.tsx` draws abstract stage lighting on a
   canvas. It is decoration only and never stands in for event photography.
-* First visit: a short opening sequence plays once per browser session
-  (`src/components/fx/Preloader.tsx`).
 * Empty photo slots render as labelled "light plates" that show the file they expect,
   and missing posters render as clearly tagged placeholder artwork.
 

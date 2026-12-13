@@ -36,10 +36,13 @@ export function FitText({
     const el = ref.current;
     const parent = el?.parentElement;
     if (!el || !parent) return;
+    let lastWidth = 0;
     const fit = () => {
+      const parentStyle = getComputedStyle(parent);
+      const avail = parent.clientWidth - parseFloat(parentStyle.paddingLeft) - parseFloat(parentStyle.paddingRight);
+      lastWidth = parent.clientWidth;
       el.style.fontSize = "100px";
       const natural = el.scrollWidth;
-      const avail = parent.clientWidth;
       if (natural <= 0) return;
       let px = (avail / natural) * 100;
       el.style.fontSize = `${px}px`;
@@ -55,7 +58,10 @@ export function FitText({
     };
     fit();
     document.fonts?.ready.then(fit);
-    const ro = new ResizeObserver(fit);
+    // Changing the font size changes height too. Only refit when width changes.
+    const ro = new ResizeObserver(() => {
+      if (parent.clientWidth !== lastWidth) fit();
+    });
     ro.observe(parent);
     // A height cap depends on the viewport height too, not just the width
     const onResize = () => maxRef.current && fit();

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useRef, useState } from "react";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import type { MediaItem, Resolved } from "@/lib/types";
 import type { TileShape } from "@/lib/gallery";
 import { SmartImage, MediaPlaceholder } from "@/components/ui/Media";
@@ -28,9 +28,18 @@ const SIZES: Record<TileShape, string> = {
   square: "(min-width: 760px) 25vw, 50vw",
 };
 
+// Wait until the tile approaches the viewport before requesting video metadata.
+function VideoPreview({ src }: { src: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const nearby = useInView(ref, { once: true, margin: "300px" });
+  return (
+    <video ref={ref} className={s.videoThumb} src={nearby ? `${src}#t=0.5` : undefined} preload="metadata" muted playsInline aria-hidden />
+  );
+}
+
 /**
  * Art-directed masonry: mixed frame sizes on a 12-column grid, image
- * reveal masks on scroll, hover captions, and a full-screen viewer.
+ * fades on scroll, hover captions, and a full-screen viewer.
  */
 export function GalleryGrid({ items, tone = "neutral", limit, label = "Gallery", pattern }: Props) {
   const [index, setIndex] = useState<number | null>(null);
@@ -48,10 +57,10 @@ export function GalleryGrid({ items, tone = "neutral", limit, label = "Gallery",
             <motion.li
               key={`${item.src}-${i}`}
               className={cx(s.tile, s[shape])}
-              initial={reduce ? false : { clipPath: "inset(100% 0% 0% 0%)" }}
-              whileInView={{ clipPath: "inset(0% 0% 0% 0%)" }}
-              viewport={{ once: true, margin: "0px 0px -10% 0px" }}
-              transition={{ duration: 1.3, ease: [0.76, 0, 0.24, 1], delay: (i % 4) * 0.08 }}
+              initial={{ opacity: 0 }}
+              whileInView={{ opacity: 1 }}
+              viewport={{ once: true, margin: "0px 0px 100px 0px" }}
+              transition={reduce ? { duration: 0 } : { duration: 0.4, delay: (i % 4) * 0.03 }}
             >
               <button
                 type="button"
@@ -67,7 +76,7 @@ export function GalleryGrid({ items, tone = "neutral", limit, label = "Gallery",
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={item.poster} alt="" loading="lazy" className={s.videoThumb} />
                   ) : item.available ? (
-                    <video className={s.videoThumb} src={`${item.src}#t=0.5`} preload="metadata" muted playsInline aria-hidden />
+                    <VideoPreview src={item.src} />
                   ) : (
                     <MediaPlaceholder kind="Video" path={item.src} tone={tone} />
                   )}

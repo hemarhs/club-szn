@@ -1,6 +1,23 @@
 /* Public checkout: ticket selector, waitlist, payment page, digital tickets.
    Same Nocturne language as the event page: hairlines, mono labels, no rounded cards. */
 
+.page, .stack, .tierName {
+  overflow-wrap: anywhere;
+}
+.stack, .tiers, .fields, .field, .file, .panelBody, .payGrid, .guestCheckout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tiers, .file input, .field input, .field textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+.stack :global(.btn), .page :global(.btn) {
+  min-height: var(--btn-h);
+  height: auto;
+  padding: 12px 18px;
+  white-space: normal;
+  text-align: center;
+}
 .stack {
   display: grid;
   gap: 22px;
@@ -107,6 +124,7 @@
 /* --- quantity --- */
 .qtyRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -339,7 +357,7 @@
 }
 @media (min-width: 640px) {
   .payGrid {
-    grid-template-columns: 220px 1fr;
+    grid-template-columns: min(38%, 220px) minmax(0, 1fr);
     align-items: start;
   }
 }
@@ -461,7 +479,7 @@
 /* summary */
 .summary {
   display: grid;
-  grid-template-columns: 96px 1fr;
+  grid-template-columns: min(30%, 96px) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }

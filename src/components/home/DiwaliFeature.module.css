@@ -222,3 +222,30 @@
 .p2 .plateLink {
   aspect-ratio: 16 / 10;
 }
+
+@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .pin {
+    height: auto;
+  }
+  .sticky {
+    position: relative;
+    height: clamp(450px, 82svh, 800px);
+  }
+  .window {
+    will-change: auto;
+  }
+  .title em {
+    animation: none;
+  }
+  .kicker {
+    top: 28px;
+  }
+  .title {
+    font-size: min(14vw, 18svh);
+  }
+}
+@media (max-width: 699px) and (pointer: coarse) {
+  .title {
+    font-size: min(27vw, 15svh);
+  }
+}

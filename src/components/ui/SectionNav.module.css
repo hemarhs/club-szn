@@ -61,7 +61,23 @@
 }
 @media (max-width: 520px) {
   .pill a {
-    padding: 9px 11px;
-    letter-spacing: 0.08em;
+    padding: 12px clamp(6px, 2vw, 11px);
+    letter-spacing: 0.05em;
+  }
+}
+@media (max-width: 410px) {
+  .lbl sup {
+    display: none;
+  }
+  .pill a {
+    font-size: 10px;
+  }
+}
+@media (max-width: 340px) {
+  .nav {
+    padding-inline: 6px;
+  }
+  .pill a {
+    padding-inline: 5px;
   }
 }

@@ -5,7 +5,7 @@
   pointer-events: none;
   background: var(--void);
   transform-origin: top;
-  animation: lift 0.95s var(--ease-in-out) 0.05s both;
+  animation: lift 0.3s var(--ease) both;
 }
 .curtain span {
   position: absolute;
@@ -24,23 +24,19 @@
   }
 }
 .page {
-  animation: settle 1.1s var(--ease) 0.25s both;
+  animation: settle 0.35s var(--ease) both;
 }
 @keyframes settle {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-:global(.intro-playing) .curtain {
-  animation: none;
-  transform: scaleY(0);
-}
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
   .curtain {
     display: none;
   }

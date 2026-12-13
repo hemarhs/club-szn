@@ -42,14 +42,17 @@ export function LightField({ accent = "violet", beams = 6, intensity = 1, classN
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const pal = PALETTES[accent];
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const SCALE = 0.5;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const SCALE = touch ? 0.4 : 0.5;
+    const interval = 1000 / (touch ? 20 : 30);
+    const t0 = performance.now();
 
     let w = 0,
       h = 0,
       raf = 0,
-      visible = true,
-      t0 = performance.now();
+      visible = false,
+      nextFrame = 0;
     let mx = 0.5,
       tmx = 0.5;
 
@@ -67,7 +70,7 @@ export function LightField({ accent = "violet", beams = 6, intensity = 1, classN
         alpha: 0.2 + ((i * 11) % 4) * 0.05,
       };
     });
-    const D = Array.from({ length: 70 }, (_, i) => ({
+    const D = Array.from({ length: touch ? 36 : 70 }, (_, i) => ({
       x: ((i * 61) % 100) / 100,
       y: ((i * 37) % 100) / 100,
       r: 0.6 + ((i * 13) % 5) * 0.45,
@@ -85,7 +88,7 @@ export function LightField({ accent = "violet", beams = 6, intensity = 1, classN
 
     const draw = (now: number) => {
       const t = (now - t0) / 1000;
-      mx += (tmx - mx) * 0.03;
+      mx += (tmx - mx) * (touch ? 0.09 : 0.06);
       ctx.globalCompositeOperation = "source-over";
       ctx.clearRect(0, 0, w, h);
       ctx.globalCompositeOperation = "lighter";
@@ -165,28 +168,48 @@ export function LightField({ accent = "violet", beams = 6, intensity = 1, classN
     };
 
     const loop = (now: number) => {
-      if (visible) draw(now);
+      if (now >= nextFrame) {
+        draw(now);
+        nextFrame = now + interval - ((now - nextFrame) % interval);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") tmx = e.clientX / window.innerWidth;
+    };
+
+    // Off-screen fields should not keep a frame loop or pointer listener alive.
+    const sync = () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", onMove);
+      if (!visible || document.hidden) return;
+      if (reduce.matches) {
+        draw(t0 + 4000);
+        return;
+      }
+      if (interactive && !touch) window.addEventListener("pointermove", onMove, { passive: true });
+      nextFrame = 0;
       raf = requestAnimationFrame(loop);
     };
 
     resize();
     const ro = new ResizeObserver(() => {
       resize();
-      if (reduce) draw(t0 + 4000);
+      sync();
     });
     ro.observe(canvas);
-    const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting), { rootMargin: "100px" });
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    });
     io.observe(canvas);
-
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType === "mouse") tmx = e.clientX / window.innerWidth;
-    };
-    if (interactive) window.addEventListener("pointermove", onMove, { passive: true });
-
-    if (reduce) draw(t0 + 4000);
-    else raf = requestAnimationFrame(loop);
+    document.addEventListener("visibilitychange", sync);
+    reduce.addEventListener("change", sync);
 
     return () => {
+      document.removeEventListener("visibilitychange", sync);
+      reduce.removeEventListener("change", sync);
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();

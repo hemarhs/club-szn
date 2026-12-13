@@ -27,8 +27,9 @@ import s from "./home.module.css";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const featured = (await getFeaturedEvents()).map((e) => toCardData(e));
-  const past = (await getPastEvents()).map(resolveEvent);
+  const [events, archive, photos] = await Promise.all([getFeaturedEvents(), getPastEvents(), sitePhotos()]);
+  const featured = events.map((e) => toCardData(e));
+  const past = archive.map(resolveEvent);
   const diwali = past.find((ev) => ev.slug === "diwali-szn");
   const memory = past.find((ev) => ev.homepageMemory);
   const memories: Resolved<MediaItem>[] = [];
@@ -39,8 +40,6 @@ export default async function HomePage() {
     if (ev.gallery.videos[1]) memories.push(ev.gallery.videos[1]);
     if (memories.length >= 7) break;
   }
-
-  const photos = await sitePhotos();
 
   return (
     <>

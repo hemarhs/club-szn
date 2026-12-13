@@ -16,10 +16,10 @@ export function Reveal({ children, delay = 0, y = 28, as = "div", ...rest }: Rev
   const Comp = motion[as] as typeof motion.div;
   return (
     <Comp
-      initial={reduce ? false : { opacity: 0, y }}
+      initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "0px 0px -12% 0px" }}
-      transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1], delay }}
+      viewport={{ once: true, margin: "0px 0px 60px 0px" }}
+      transition={reduce ? { duration: 0 } : { duration: 0.5, ease: [0.22, 1, 0.36, 1], delay }}
       {...rest}
     >
       {children}
@@ -52,10 +52,10 @@ export function RevealText({
         >
           <motion.span
             style={{ display: "inline-block" }}
-            initial={reduce ? false : { y: "105%" }}
+            initial={{ y: "105%" }}
             whileInView={{ y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1], delay: delay + i * 0.07 }}
+            transition={reduce ? { duration: 0 } : { duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: delay + i * 0.04 }}
           >
             {w}
             {i < words.length - 1 ? " " : ""}

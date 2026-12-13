@@ -12,12 +12,10 @@
   object-fit: cover;
   transition:
     transform 1.4s var(--ease),
-    opacity 0.9s var(--ease),
-    filter 0.9s var(--ease);
+    opacity 0.3s var(--ease);
 }
 .loading {
   opacity: 0;
-  filter: blur(12px);
 }
 
 /* =========================================================
@@ -168,6 +166,11 @@
   height: 96cqmin;
   border: 1px dashed rgba(var(--a), 0.18);
   animation: spin 140s linear infinite reverse;
+}
+@media (pointer: coarse) {
+  .artHalo, .artRing, .artRing2 {
+    animation: none;
+  }
 }
 .violet .artRing {
   background: none;

@@ -208,7 +208,6 @@ export function EventCarousel({ events, announcement, announcementPoster, showAn
                     <SmartImage
                       item={ev.visual}
                       sizes="(min-width: 860px) 76vw, 90vw"
-                      priority={i === 0}
                       quiet
                       art={{ title: ev.title, accent: ev.accent, city: ev.place, bare: true, compact: true }}
                     />
