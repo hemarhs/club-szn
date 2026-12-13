@@ -129,6 +129,7 @@ async function bookingFromUrl(page) {
 }
 async function submitUtr(page, value) {
   await page.fill('input[name="utr"]', value);
+  await page.fill('input[name="payerName"]', "  Test Payer  ");
   const [res] = await Promise.all([
     page.waitForResponse((r) => r.url().includes("/payment") && r.request().method() === "POST"),
     page.getByRole("button", { name: /Submit payment for verification|Submit for review/ }).click(),
@@ -295,14 +296,42 @@ try {
     await p.close();
   });
 
+  await step("Payment requires a numeric UTR and a nonblank payer name", async () => {
+    await cp.goto(b1.url);
+    const reference = cp.locator('input[name="utr"]');
+    const payer = cp.locator('input[name="payerName"]');
+    assert(await reference.evaluate(input => input.validity.valueMissing), "empty UTR blocked");
+    await reference.click();
+    await reference.pressSequentially("ds0123-45!6", { delay: 30 });
+    eq(await reference.inputValue(), "0123456", "typing keeps only digits and preserves leading zeroes");
+    await reference.fill("ab 0123456789@#");
+    eq(await reference.inputValue(), "0123456789", "mixed input filtered");
+    assert(await payer.evaluate(input => input.validity.valueMissing), "empty payer name blocked");
+    await payer.fill("   ");
+    assert(await payer.evaluate(input => !input.checkValidity()), "blank payer name blocked");
+
+    const k = new URL(b1.url).searchParams.get("k");
+    for (const fields of [
+      { utr: "", payerName: "Test Payer" },
+      { utr: "ds1234567890", payerName: "Test Payer" },
+      { utr: "123-456", payerName: "Test Payer" },
+      { utr: "123456789012" },
+      { utr: "123456789012", payerName: "   " },
+    ]) {
+      const response = await cp.request.post(`${BASE}/api/booking/${b1.code}/payment`, { multipart: { k, ...fields } });
+      eq(response.status(), 400, "invalid payment rejected by API");
+    }
+  });
+
   await step("10 Customer submits a UTR; booking moves to verification", async () => {
     sharedUtr = utr();
     await cp.goto(b1.url);
     const r = await submitUtr(cp, sharedUtr);
     eq(r.status, 200, `submit status (${JSON.stringify(r.body)})`);
-    const [p] = await sql`select status, utr from payments where booking_id = ${b1.b.id} order by created_at desc limit 1`;
+    const [p] = await sql`select status, utr, payer_name from payments where booking_id = ${b1.b.id} order by created_at desc limit 1`;
     eq(p.status, "verification_pending", "payment status");
     eq(p.utr, sharedUtr, "utr stored");
+    eq(p.payer_name, "Test Payer", "trimmed payer name stored");
     const [b] = await sql`select status from bookings where id = ${b1.b.id}`;
     eq(b.status, "payment_submitted", "booking status");
     await shot(cp, "customer-submitted");

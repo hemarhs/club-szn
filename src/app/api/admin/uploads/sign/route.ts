@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { GALLERY_PHOTO_MAX_MB } from "@/lib/gallery";
 import { authorize } from "@/server/auth";
 import { toResult } from "@/server/errors";
 import { IMAGE_MAX_BYTES, IMAGE_TYPES, VIDEO_MAX_BYTES, VIDEO_TYPES, createDirectUpload, newObjectPath, publicUrl } from "@/server/storage";
@@ -27,7 +28,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: msg }, { status: 415 });
     }
     if (!size) return NextResponse.json({ ok: false, error: "The file is empty." }, { status: 400 });
-    if (imageExt && size > IMAGE_MAX_BYTES) return NextResponse.json({ ok: false, error: "Photos must be 20 MB or smaller." }, { status: 413 });
+    const imageMaxBytes = folder === "gallery" ? GALLERY_PHOTO_MAX_MB * 1024 * 1024 : IMAGE_MAX_BYTES;
+    if (imageExt && size > imageMaxBytes) {
+      return NextResponse.json({ ok: false, error: `Photos must be ${imageMaxBytes / (1024 * 1024)} MB or smaller.` }, { status: 413 });
+    }
     if (videoExt && size > VIDEO_MAX_BYTES) return NextResponse.json({ ok: false, error: "Videos must be 200 MB or smaller." }, { status: 413 });
 
     const path = newObjectPath(folder, (imageExt ?? videoExt)!);

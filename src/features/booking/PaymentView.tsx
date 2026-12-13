@@ -156,12 +156,12 @@ export function PaymentView(p: Props) {
 function UtrForm({ code, token, late }: { code: string; token: string; late?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [utr, setUtr] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   return (
     <form
       className={s.fields}
-      noValidate
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
@@ -199,20 +199,28 @@ function UtrForm({ code, token, late }: { code: string; token: string; late?: bo
         <span>UPI transaction reference (UTR)</span>
         <input
           name="utr"
-          required
-          inputMode="text"
+          type="text"
+          inputMode="numeric"
           autoComplete="off"
-          autoCapitalize="characters"
+          required
+          value={utr}
+          onChange={(e) => setUtr(e.target.value.replace(/\D/g, ""))}
           placeholder="e.g. 412345678901"
-          maxLength={40}
-          pattern="[A-Za-z0-9 ]{6,40}"
+          maxLength={35}
+          pattern="[0-9]{6,35}"
+          title="Enter 6 to 35 digits from your UPI app."
         />
       </label>
       <label className={s.field}>
-        <span>
-          Name on the paying UPI account <i>(optional)</i>
-        </span>
-        <input name="payerName" maxLength={80} autoComplete="off" />
+        <span>Name on the paying UPI account</span>
+        <input
+          name="payerName"
+          required
+          pattern=".*\S.*"
+          title="Enter the name on the paying UPI account."
+          maxLength={80}
+          autoComplete="off"
+        />
       </label>
       <label className={s.file}>
         <span>Payment screenshot (optional, JPG/PNG/WebP, max 5 MB, large images are shrunk automatically). Used only as supporting information.</span>
