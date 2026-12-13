@@ -195,6 +195,57 @@ try {
     await shot(ap, "admin-overview");
   });
 
+  if (!process.env.SUPABASE_URL) {
+    await step("Site photos upload, crop, publish independently and revert to defaults", async () => {
+      await ap.getByRole("link", { name: "Site images", exact: true }).click();
+      await ap.waitForURL(`${BASE}/admin/site-images`);
+      const editor = (id) => ap.locator(`form:has(input[name="slot"][value="${id}"])`);
+      await ap.setViewportSize({ width: 390, height: 844 });
+      await shot(ap, "site-images-mobile");
+      assert(await ap.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "mobile image editor fits screen");
+      await ap.setViewportSize({ width: 1360, height: 900 });
+      const png = await ap.locator("h1").screenshot({ type: "png" });
+      const missing = await customer.request.post(`${BASE}/api/admin/uploads/sign`, {
+        data: { folder: "site", contentType: "image/png", size: png.length },
+      });
+      assert([401, 403].includes(missing.status()), "anonymous uploads denied");
+      for (const id of ["community", "aboutWide"]) {
+        const form = editor(id);
+        await form.locator('input[type="file"]').setInputFiles({ name: "test.png", mimeType: "image/png", buffer: png });
+        await form.locator('[name="alt"]').fill(`Test ${id}`);
+        await form.locator('[name="x"]').press("Home");
+        await form.getByRole("button", { name: "Save photo" }).click();
+        await form.getByText("Site photo saved.").waitFor({ timeout: 10000 });
+      }
+      await ap.reload();
+      await shot(ap, "site-images");
+      eq(await editor("community").locator('[name="x"]').inputValue(), "0", "crop persisted");
+      const desktop = await admin.newPage();
+      for (const [page, route, id] of [[desktop, "/", "community"], [cp, "/about", "aboutWide"]]) {
+        await page.goto(BASE + route);
+        const img = page.locator(`img[alt="Test ${id}"]`);
+        await img.scrollIntoViewIfNeeded();
+        await img.evaluate(el => el.decode());
+        const fit = await img.evaluate(el => {
+          const style = getComputedStyle(el);
+          return [style.objectFit, style.objectPosition, el.clientWidth === el.parentElement.clientWidth && el.clientHeight === el.parentElement.clientHeight];
+        });
+        eq(fit[0], "cover", "photo fills frame without stretching");
+        eq(fit[1], "0% 50%", "photo crop");
+        assert(fit[2], "photo matches frame dimensions");
+      }
+      await desktop.close();
+      for (const id of ["community", "aboutWide"]) {
+        const form = editor(id);
+        await form.getByRole("button", { name: "Remove" }).click();
+        await form.getByRole("button", { name: "Confirm removal" }).click();
+        await form.getByText("Site photo saved.").waitFor({ timeout: 10000 });
+      }
+      await cp.reload();
+      eq(await cp.locator('img[alt="Test aboutWide"]').count(), 0, "removed image no longer appears");
+    });
+  }
+
   await step("03 Create a draft event with a ticket category; drafts stay hidden", async () => {
     await ap.goto(`${BASE}/admin/events/new`);
     await ap.fill('input[name="title"]', TITLE);
@@ -543,10 +594,14 @@ try {
     const sp = await ctx.newPage();
     await login(sp, email, "staff-pass-e2e-123");
     await sp.waitForURL((u) => u.pathname.startsWith("/admin") && !u.pathname.includes("/login"), { timeout: 20000 });
-    for (const path of ["/admin/payments", "/admin/settings", "/admin/bookings"]) {
+    for (const path of ["/admin/payments", "/admin/settings", "/admin/site-images", "/admin/bookings"]) {
       await sp.goto(`${BASE}${path}`);
       assert(sp.url().includes("/admin/denied"), `${path} should be denied, got ${sp.url()}`);
     }
+    const siteUpload = await sp.request.post(`${BASE}/api/admin/uploads/sign`, {
+      data: { folder: "site", contentType: "image/png", size: 1024 },
+    });
+    eq(siteUpload.status(), 403, "staff cannot upload site images");
     const res = await sp.request.get(`${BASE}/api/admin/export/bookings`);
     eq(res.status(), 403, "export API status");
     // Not assigned to the event: scanning is refused there.

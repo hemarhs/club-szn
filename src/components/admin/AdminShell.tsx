@@ -12,6 +12,7 @@ import {
   ICustomers,
   IEvents,
   IGallery,
+  ISiteImages,
   ILogout,
   IMenu,
   IOverview,
@@ -40,6 +41,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
       { href: "/admin/customers", label: "Customers", icon: ICustomers, perm: "customers.view" },
       { href: "/admin/waitlist", label: "Waitlist", icon: IWaitlist, perm: "waitlist.manage" },
       { href: "/admin/gallery", label: "Gallery", icon: IGallery, perm: "gallery.manage" },
+      { href: "/admin/site-images", label: "Site images", icon: ISiteImages, perm: "settings.manage" },
     ],
   },
   {

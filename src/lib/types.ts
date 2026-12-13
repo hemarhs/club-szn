@@ -7,6 +7,7 @@ export interface ImageItem {
   /** Path inside /public, e.g. "/assets/events/diwali-szn/images/01.jpg" */
   src: string;
   alt: string;
+  objectPosition?: string;
   caption?: string;
   orientation?: Orientation;
 }

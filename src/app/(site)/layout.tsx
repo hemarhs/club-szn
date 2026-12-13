@@ -2,14 +2,13 @@ import { getAdmin } from "@/server/auth";
 import { isDbConfigured } from "@/server/db";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { site } from "@/data/site";
-import { findAsset } from "@/lib/media";
+import { siteLogo } from "@/server/siteImages";
 import { SmoothScroll } from "@/components/fx/SmoothScroll";
 import { Preloader } from "@/components/fx/Preloader";
 
 /** Public website chrome: header, footer, opening sequence and smooth scroll. */
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const logoSrc = findAsset(site.assets.logo);
+  const logoSrc = await siteLogo();
   const staff = isDbConfigured() ? await getAdmin() : null;
   const account = staff
     ? { label: "Backstage", href: "/admin", initial: (staff.name || staff.email)[0].toUpperCase() }

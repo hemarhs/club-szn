@@ -2,18 +2,17 @@ import Link from "next/link";
 import { Logo } from "@/components/ui/Logo";
 import { LightField } from "@/components/fx/LightField";
 import { LocalTime } from "@/components/fx/LocalTime";
-import { site } from "@/data/site";
-import { findAsset } from "@/lib/media";
+import { siteLogo } from "@/server/siteImages";
 import s from "./LoginShell.module.css";
 
 /** A common entrance for members and the team working Backstage. */
-export function LoginShell({ staff = false, children }: { staff?: boolean; children: React.ReactNode }) {
+export async function LoginShell({ staff = false, children }: { staff?: boolean; children: React.ReactNode }) {
   return (
     <main id="main" className={s.shell}>
       <section className={s.hero}>
         <LightField beams={4} intensity={0.5} interactive={false} />
         <Link className={s.brand} href="/" aria-label="Club SZN home">
-          <Logo src={findAsset(site.assets.logo)} size={42} />
+          <Logo src={await siteLogo()} size={42} />
           <span>
             CLUB <b>SZN</b>
           </span>

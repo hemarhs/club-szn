@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { db } from "@/server/db";
+import { db, jsonb } from "@/server/db";
+import { SITE_SLOTS, type SiteImage } from "@/lib/siteImages";
+import { isSafeObjectPath, readObjectHead, sniffImage } from "@/server/storage";
+import { validLogo } from "@/server/siteImages";
 import { authorize } from "@/server/auth";
 import { audit } from "@/server/audit";
 import { hashPassword } from "@/server/crypto";
@@ -75,13 +78,45 @@ export async function saveBrandSettingsAction(fd: FormData): Promise<ActionResul
     const v = z
       .object({ name: z.string().trim().min(2).max(60), contactEmail: email, supportPhone: phone, instagram: httpsUrl, logoPath: optText(300) })
       .parse(formObject(fd));
+    if (v.logoPath && !validLogo(v.logoPath)) throw new UserError("Upload a logo or choose an image under /assets/.");
     const before = await getSetting("brand");
     await db().begin(async (tx) => {
       await putSetting(tx, "brand", v, admin.id);
       await audit(tx, admin, { action: "settings.brand_changed", entityType: "settings", entityId: "brand", before, after: v });
     });
+    revalidatePath("/", "layout");
     return null;
   }, "Brand settings saved.");
+}
+
+export async function saveSiteImageAction(fd: FormData): Promise<ActionResult<null>> {
+  return run(async () => {
+    const admin = await authorize("settings.manage");
+    const slot = SITE_SLOTS.find((s) => s.id === fd.get("slot"));
+    if (!slot) throw new UserError("Unknown photo location.");
+    const path = z.string().max(160).parse(fd.get("path"));
+    let image: SiteImage | null = null;
+    if (path) {
+      if (!path.startsWith("site/") || !isSafeObjectPath(path)) throw new UserError("Choose a site photo.");
+      const position = z.coerce.number().int().min(0).max(100);
+      const fields = z.object({ x: position, y: position, alt: z.string().trim().max(160) }).parse(formObject(fd));
+      const head = await readObjectHead("public", path);
+      const type = head && sniffImage(head);
+      if (!type || !path.endsWith(`.${type.ext}`)) throw new UserError("Upload a valid site photo before saving.");
+      image = { path, ...fields };
+    }
+    await db().begin(async (tx) => {
+      // Merge only this slot so two admins can edit different photos independently.
+      await tx`
+        insert into settings (key, value, updated_by) values ('site_images', ${jsonb({ [slot.id]: image })}::jsonb, ${admin.id})
+        on conflict (key) do update set value = settings.value || excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
+      await audit(tx, admin, { action: "settings.site_image_changed", entityType: "settings", entityId: slot.id, summary: slot.label, after: image });
+    });
+    revalidatePath("/");
+    revalidatePath("/about");
+    revalidatePath("/admin/site-images");
+    return null;
+  }, "Site photo saved.");
 }
 
 export async function saveEventDefaultsAction(fd: FormData): Promise<ActionResult<null>> {

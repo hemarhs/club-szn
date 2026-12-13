@@ -2,11 +2,10 @@ import Link from "next/link";
 import { ArrowRight } from "@/components/ui/Icons";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { site } from "@/data/site";
-import { findAsset } from "@/lib/media";
+import { siteLogo } from "@/server/siteImages";
 
-export default function NotFound() {
-  const logoSrc = findAsset(site.assets.logo);
+export default async function NotFound() {
+  const logoSrc = await siteLogo();
   return (
     <>
     <Header logoSrc={logoSrc} />

@@ -2,7 +2,7 @@
 
 /** Browser side of admin uploads: sign → PUT straight to storage (with progress) → confirm. */
 
-export type UploadFolder = "events" | "gallery" | "merchant" | "brand";
+export type UploadFolder = "events" | "gallery" | "merchant" | "brand" | "site";
 export type Uploaded = { url: string; path: string; kind: "image" | "video" };
 
 const EXT_TYPES: Record<string, string> = {

@@ -1237,6 +1237,34 @@ input[type="file"].input {
   border-radius: var(--r);
   background: var(--a-panel-2);
 }
+.siteImageForm {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.siteImageForm input {
+  min-width: 0;
+  max-width: 100%;
+  accent-color: var(--a-accent);
+}
+.cropPreviews {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 190px;
+  padding: 10px;
+  background: var(--a-panel-2);
+  border: 1px dashed var(--a-line-2);
+  border-radius: var(--r);
+}
+.cropPreviews .mediaThumb {
+  min-width: 0;
+  border: 1px solid var(--a-line-2);
+  color: var(--a-text-2);
+}
+.siteImageForm[aria-busy="true"] :is(input, button) {
+  pointer-events: none;
+}
 .mediaThumb {
   position: relative;
   aspect-ratio: 4 / 5;

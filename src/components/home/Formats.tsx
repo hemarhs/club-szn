@@ -4,17 +4,18 @@ import Link from "next/link";
 import { AnimatePresence, motion, useMotionValue, useSpring } from "framer-motion";
 import { useRef, useState } from "react";
 import { ArrowRight } from "@/components/ui/Icons";
-import { EventArt } from "@/components/ui/Media";
+import { SmartImage } from "@/components/ui/Media";
+import type { Resolved, ImageItem } from "@/lib/types";
 import s from "./Formats.module.css";
 
 const FORMATS = [
-  { first: "Parties", rest: "", desc: "Nights built around music, a good crowd and somewhere worth dressing up for.", accent: "violet" as const },
-  { first: "Festive", rest: "celebrations", desc: "Seasonal moments celebrated together, like Diwali SZN.", accent: "gold" as const },
-  { first: "Social", rest: "gatherings", desc: "Easy-going meetups where the point is simply to be around good people.", accent: "violet" as const },
-];
+  { id: "parties", first: "Parties", rest: "", desc: "Nights built around music, a good crowd and somewhere worth dressing up for.", accent: "violet" as const },
+  { id: "festive", first: "Festive", rest: "celebrations", desc: "Seasonal moments celebrated together, like Diwali SZN.", accent: "gold" as const },
+  { id: "social", first: "Social", rest: "gatherings", desc: "Easy-going meetups where the point is simply to be around good people.", accent: "violet" as const },
+] as const;
 
 /** Hover-reveal list of the kinds of experiences CLUB SZN hosts. */
-export function Formats() {
+export function Formats({ images }: { images: Record<(typeof FORMATS)[number]["id"], Resolved<ImageItem>> }) {
   const [hover, setHover] = useState<number | null>(null);
   const placed = useRef(false);
   const x = useMotionValue(0);
@@ -71,7 +72,8 @@ export function Formats() {
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             aria-hidden
           >
-            <EventArt key={hover} title={`${FORMATS[hover].first} ${FORMATS[hover].rest}`.trim()} accent={FORMATS[hover].accent} compact />
+            <SmartImage key={hover} item={images[FORMATS[hover].id]} sizes="240px" quiet
+              art={{ title: `${FORMATS[hover].first} ${FORMATS[hover].rest}`.trim(), accent: FORMATS[hover].accent, compact: true }} />
           </motion.div>
         )}
       </AnimatePresence>
