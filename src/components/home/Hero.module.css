@@ -109,6 +109,7 @@
 /* "Now showing" — a cinema-style marquee label */
 .now {
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   gap: 12px;
   margin-bottom: clamp(14px, 2.4vh, 26px);
@@ -150,6 +151,7 @@
 }
 .nowTitle {
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 @media (max-width: 420px) {
   .nowLabel {

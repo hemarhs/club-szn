@@ -76,6 +76,7 @@ export function Lightbox({ items, index, onClose, onIndex }: Props) {
 
   if (!mounted) return null;
   const item = index !== null ? items[index] : null;
+  const caption = item?.available && (item.type === "image" ? item.caption : item.title);
 
   return createPortal(
     <AnimatePresence>
@@ -148,10 +149,7 @@ export function Lightbox({ items, index, onClose, onIndex }: Props) {
             </AnimatePresence>
           </div>
 
-          <div className={s.caption}>
-            {item.type === "image" ? item.caption ?? item.alt : item.title}
-            {!item.available && <span className={s.hint}>Placeholder: real media not added yet</span>}
-          </div>
+          {caption && <div className={s.caption}>{caption}</div>}
         </motion.div>
       )}
     </AnimatePresence>,

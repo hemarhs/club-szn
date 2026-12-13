@@ -8,6 +8,8 @@ import { audit } from "@/server/audit";
 import { scanTicket, type ScanResult } from "@/server/checkin";
 import { UserError, run, type ActionResult } from "@/server/errors";
 import { checkbox, formObject, mediaUrl, optText, uuid } from "@/server/validators";
+import { canShowHomepageMemory } from "@/server/catalog";
+import { getSetting, putSetting } from "@/server/settings";
 import { removeObjects } from "@/server/storage";
 
 /* ---------------- Check-in ---------------- */
@@ -37,6 +39,31 @@ export async function setWaitlistStatusAction(fd: FormData): Promise<ActionResul
 }
 
 /* ---------------- Gallery ---------------- */
+
+export async function saveHomepageMemoriesAction(fd: FormData): Promise<ActionResult<null>> {
+  return run(async () => {
+    const admin = await authorize("gallery.manage");
+    const eventId = z.union([z.literal(""), uuid]).parse(fd.get("event_id")) || null;
+    await db().begin(async (tx) => {
+      if (eventId) {
+        const [event] = await tx<{ starts_at: Date | null; ends_at: Date | null; phase_override: "upcoming" | "past" | null }[]>`
+          select starts_at, ends_at, phase_override from events
+          where id = ${eventId} and status = 'published' and (publish_at is null or publish_at <= now())
+          for share`;
+        if (!event || !canShowHomepageMemory(event)) {
+          throw new UserError("Choose a published event that has already ended.", "validation");
+        }
+      }
+      const before = await getSetting("homepage_memories", tx);
+      const after = { eventId };
+      await putSetting(tx, "homepage_memories", after, admin.id);
+      await audit(tx, admin, { action: "gallery.homepage_memories_changed", entityType: "settings", entityId: "homepage_memories", before, after });
+    });
+    revalidatePath("/");
+    revalidatePath("/admin/gallery");
+    return null;
+  }, "Homepage Memories badge saved.");
+}
 
 const mediaSchema = z.object({
   event_id: uuid,

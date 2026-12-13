@@ -55,10 +55,6 @@ export default async function AboutPage() {
         <div className={s.bleedFrame}>
           <SmartImage item={photos.aboutWide} sizes="100vw" priority />
         </div>
-        <div className={`container ${s.bleedCap}`}>
-          <span>Fig. 01 — The community</span>
-          <span>{site.location.city}, {site.location.country}</span>
-        </div>
       </Reveal>
 
       {/* Who we are */}
@@ -113,7 +109,6 @@ export default async function AboutPage() {
             <div className={s.portraitFrame}>
               <SmartImage item={photos.aboutPortrait} sizes="(min-width: 980px) 40vw, 100vw" />
             </div>
-            <p className={s.figcap}>Fig. 02 — Your people</p>
           </Reveal>
           <div className={s.communityText}>
             <Reveal>

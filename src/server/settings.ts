@@ -39,12 +39,14 @@ type SettingsMap = {
   payment: PaymentSettings;
   brand: BrandSettings;
   site_images: SiteImages;
+  homepage_memories: { eventId: string | null };
   event_defaults: EventDefaults;
   system: SystemSettings;
 };
 
 const DEFAULTS: SettingsMap = {
   site_images: {},
+  homepage_memories: { eventId: null },
   payment: {
     merchantName: null,
     upiId: null,

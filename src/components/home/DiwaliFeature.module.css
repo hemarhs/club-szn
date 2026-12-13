@@ -222,12 +222,3 @@
 .p2 .plateLink {
   aspect-ratio: 16 / 10;
 }
-.fig {
-  display: block;
-  margin-top: 10px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}

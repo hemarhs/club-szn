@@ -108,11 +108,3 @@
   font-size: 0.95rem;
   min-height: 56px;
 }
-.hint {
-  display: block;
-  margin-top: 4px;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}

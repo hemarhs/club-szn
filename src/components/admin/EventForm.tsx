@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { saveEventAction } from "@/app/admin/actions/events";
 import { toIstInput } from "@/lib/money";
 import { ActionForm } from "./ActionForm";
@@ -142,8 +143,9 @@ export function EventForm({ event, defaults }: { event?: EventRecord; defaults?:
           </Panel>
           <Panel title="Display">
             <label className={s.check}>
-              <input type="checkbox" name="featured" defaultChecked={e?.featured} /> Feature on the homepage
+              <input type="checkbox" name="featured" defaultChecked={e?.featured} /> Feature in the homepage carousel
             </label>
+            <Link className={s.rowLink} href="/admin/gallery#homepage-memories">Choose the homepage Memories badge →</Link>
             <Field label="Accent">
               <select className={s.input} name="accent" defaultValue={e?.accent ?? "violet"}>
                 <option value="violet">Violet (default)</option>

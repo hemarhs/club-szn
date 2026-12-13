@@ -42,6 +42,8 @@ export interface EventItem {
   status: EventStatus;
   /** Show this event in the homepage carousel */
   featured?: boolean;
+  /** Selected past event for the homepage Memories badge. */
+  homepageMemory?: boolean;
   /** ISO date (YYYY-MM-DD) once confirmed, otherwise null */
   date: string | null;
   /** Free-text time, e.g. "8:00 PM onwards". null if not confirmed */

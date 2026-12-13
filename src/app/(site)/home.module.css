@@ -103,14 +103,6 @@
   overflow: hidden;
   background: var(--charcoal);
 }
-.aboutGrid figcaption {
-  margin-top: 12px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-2);
-}
 .figA .frame {
   aspect-ratio: 4 / 5;
 }

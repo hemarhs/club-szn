@@ -26,16 +26,6 @@
   min-height: 360px;
   overflow: hidden;
 }
-.bleedCap {
-  display: flex;
-  justify-content: space-between;
-  padding-block: 12px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
 
 .split {
   display: grid;
@@ -125,14 +115,6 @@
   position: relative;
   aspect-ratio: 4 / 5;
   overflow: hidden;
-}
-.figcap {
-  margin-top: 12px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-3);
 }
 .communityText {
   display: grid;
