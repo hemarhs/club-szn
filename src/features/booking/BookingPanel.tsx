@@ -1,9 +1,8 @@
-import {getMember,memberAuthReady} from "@/server/member-auth";
 import Link from "next/link";
+import { inr } from "@/lib/money";
 import { site } from "@/data/site";
 import { ArrowRight, ArrowUpRight, Instagram } from "@/components/ui/Icons";
 import type { BookingConfig, TicketTier } from "./types";
-import { TicketSelector } from "./TicketSelector";
 import { WaitlistForm } from "./WaitlistForm";
 import s from "./BookingPanel.module.css";
 
@@ -14,9 +13,6 @@ interface Props {
   hasMemories: boolean;
 }
 
-const inr = (n: number) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
-
 function Tiers({ tiers }: { tiers: TicketTier[] }) {
   return (
     <ul className={s.tiers}>
@@ -26,7 +22,7 @@ function Tiers({ tiers }: { tiers: TicketTier[] }) {
             {t.name}
             {t.description && <small>{t.description}</small>}
           </span>
-          <span className={s.price}>{t.priceInr === null ? "Price TBA" : inr(t.priceInr)}</span>
+          <span className={s.price}>{t.priceInr === null ? "Price TBA" : inr(Math.round(t.priceInr * 100))}</span>
         </li>
       ))}
     </ul>
@@ -40,7 +36,7 @@ function Tiers({ tiers }: { tiers: TicketTier[] }) {
  * "tickets" AND a Super Admin has configured the merchant UPI details
  * (booking.live). Otherwise it honestly says registration isn't open.
  */
-export async function BookingPanel({ eventSlug, eventTitle, booking, hasMemories }: Props) {
+export function BookingPanel({ eventSlug, eventTitle, booking, hasMemories }: Props) {
   const ig = site.social.instagram;
 
   if (booking.mode === "closed") {
@@ -67,7 +63,7 @@ export async function BookingPanel({ eventSlug, eventTitle, booking, hasMemories
   }
 
   if (booking.mode === "tickets" && booking.live) {
-    const member=await getMember();
+    const soldOut = booking.tiers?.length && booking.tiers.every(t => (t.available ?? 0) <= 0);
     return (
       <aside className={s.panel} aria-label="Book tickets" id="book">
         <div className={s.stub} aria-hidden>
@@ -76,7 +72,10 @@ export async function BookingPanel({ eventSlug, eventTitle, booking, hasMemories
         </div>
         <p className={s.status}>Passes</p>
         <p className={s.title}>Get your pass.</p>
-        <TicketSelector eventSlug={eventSlug} booking={booking} signInRequired={memberAuthReady() && !member} member={member?{name:member.name,email:member.email,phone:member.phone}:null} />
+        {booking.tiers && <Tiers tiers={booking.tiers} />}
+        <Link className="btn btn--primary" href={`/events/${eventSlug}/checkout`}>
+          {soldOut ? "Join the waitlist" : "Buy tickets"} <ArrowRight />
+        </Link>
         <p className={s.note}>
           Pay by UPI using the QR for your booking. Your booking is confirmed and tickets are issued only after our team
           verifies the payment.
@@ -96,7 +95,10 @@ export async function BookingPanel({ eventSlug, eventTitle, booking, hasMemories
         <p className={s.status}>Waitlist</p>
         <p className={s.title}>Be first in line.</p>
         {booking.tiers.length > 0 && <Tiers tiers={booking.tiers} />}
-        <WaitlistForm eventSlug={eventSlug} />
+        <details>
+          <summary className="btn btn--primary">Join the waitlist</summary>
+          <WaitlistForm eventSlug={eventSlug} />
+        </details>
         <p className={s.note}>Joining the waitlist doesn&apos;t reserve a ticket. We&apos;ll contact you when passes are available.</p>
       </aside>
     );

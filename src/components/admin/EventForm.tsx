@@ -116,7 +116,7 @@ export function EventForm({ event, defaults }: { event?: EventRecord; defaults?:
               <Field label="Booking closes" help="Leave empty to close when the event starts.">
                 <input className={s.input} type="datetime-local" name="booking_closes_at" defaultValue={toIstInput(e?.booking_closes_at)} />
               </Field>
-              <Field label="Extra questions at checkout" help='One per line. End with * to make it required, e.g. "Instagram handle*".' span2>
+              <Field label="Extra questions at checkout" help='One per line. End with * to make it required, e.g. "Dietary requirements*".' span2>
                 <textarea className={s.input} name="extra_fields" defaultValue={e?.extra_fields.map((f) => f.label + (f.required ? "*" : "")).join("\n")} style={{ minHeight: 70 }} />
               </Field>
               <Field label="Note under the booking panel" span2>

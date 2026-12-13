@@ -1,12 +1,3 @@
-/**
- * Booking domain types.
- *
- * NOTHING here processes payments or creates bookings yet. These types
- * describe the shape future integrations (ticketing, payments, waitlists,
- * QR tickets, admin tools) will plug into, so the UI does not need to be
- * rebuilt when that phase starts.
- */
-
 export type BookingMode =
   /** Past events: booking UI replaced by "Explore Memories" */
   | "closed"
@@ -36,6 +27,11 @@ export interface BookingField {
   key: string;
   label: string;
   required?: boolean;
+}
+
+// Earlier events could include an admin-defined Instagram question.
+export function isInstagramField(field: BookingField) {
+  return /^(instagram|insta|ig)(_(id|username|handle))?$/.test(field.key);
 }
 
 export interface BookingConfig {

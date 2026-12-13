@@ -1,5 +1,6 @@
 "use server";
 
+import { requestCheckoutCode } from "@/server/checkout-verification";
 import { createBooking } from "@/server/bookings";
 import { joinWaitlist } from "@/server/waitlist";
 import { run, type ActionResult } from "@/server/errors";
@@ -14,4 +15,8 @@ export async function startBookingAction(input: unknown): Promise<ActionResult<{
 
 export async function joinWaitlistAction(input: unknown): Promise<ActionResult<{ position: number }>> {
   return run(() => joinWaitlist(input));
+}
+
+export async function requestCheckoutCodeAction(input: unknown) {
+  return run(() => requestCheckoutCode(input));
 }

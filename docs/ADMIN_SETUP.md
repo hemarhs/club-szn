@@ -23,7 +23,7 @@ This guide covers the ticketing, UPI payment and admin system added to the websi
 | `CRON_SECRET` (16+ random characters) | Vercel env var | Protects the daily housekeeping job |
 | The **official** merchant UPI ID, merchant name | Admin → Settings → Payments | Checkout generates a UPI request for the saved booking total. |
 | Support phone or email for payment problems | Admin → Settings → Payments | Shown on the payment page |
-| Optional: a Resend account with a verified sending domain | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` | Booking, payment and ticket emails. Without it, emails are recorded as "skipped" and never reported as sent. |
+| Club Gmail account with 2-Step Verification | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Checkout codes, booking updates, QR tickets and admin password resets. |
 | Optional: WhatsApp Business provider | Not connected yet | WhatsApp is an integration point only. Messages are logged as "skipped". |
 
 To generate a secret, run:
@@ -64,33 +64,14 @@ Don't change `TICKET_SIGNING_SECRET` after launch. Changing it invalidates issue
 
    The script asks for a password (at least 10 characters, with letters and a number). To add more admins later, use **Admin → Settings → Admins**.
 
-### Member accounts and team sign-in
+### Guest checkout and Gmail
 
-Members enter at `/login` from the account button in the site header. Login and signup support a password or six-digit code with either email or phone. Google uses the same Supabase Auth project. Members land in `/account` or return to the event where they started. Staff can keep using their existing password at `/admin/login`.
+Staff sign in at `/admin/login`. Guests select **Buy tickets** on an event, enter their name, phone, email and Instagram username, and verify the email with a six-digit code. The code expires after ten minutes. Verification starts the reservation. Staff confirm the full UPI payment before the website displays each ticket ID and signed QR and emails them to that booking’s verified address.
 
-1. Apply the database migrations, including `0003_member_accounts.sql` and `0004_phone_members.sql`, with `npm run db:migrate`. Use the **same Supabase project** for `DATABASE_URL`, `SUPABASE_URL` and Auth.
-2. Set the server environment variable `SUPABASE_ANON_KEY` to the project's publishable key or legacy anon key. Set `NEXT_PUBLIC_SITE_URL` to the actual site origin, including the port for local development. Restart Next.js after changing these values.
-3. Under Supabase Authentication, enable Email and email confirmation. Choose a six-digit OTP and configure a delivery sender. Include `{{ .Token }}` in both the **Confirm signup** and **Magic Link** email templates. Existing members and first-time members receive their codes through those templates.
-4. Enable Phone authentication and phone confirmation, configure an SMS provider and select six-digit codes. The form accepts international numbers with a country code and Indian mobile numbers with ten digits.
-5. To enable Google, configure the Google provider and its client credentials in Supabase. Register the Supabase OAuth redirect URI shown by that provider in Google Cloud. In Supabase URL Configuration, set the Site URL and allow the app's exact `/auth/callback` URL for each environment.
-
-The first verified sign-in links a member to the existing customer record with the matching email. Existing bookings and tickets appear in the account. From then on, account reads and profile changes use the linked Auth user UUID. Bookings use the signed-in member’s email when member authentication is configured. Existing private booking links continue to work. The payment and check-in teams use their usual UPI verification and signed ticket codes.
-
-**Enable email-code or Google sign-in for a staff member.** Create their staff account through the existing admin flow. Have them sign in once at `/login`, then verify their identity in both Authentication → Users and the staff directory. Run the following in the Supabase SQL Editor with those two UUIDs. The returned row confirms the link. Their next sign-in at `/login` opens Backstage with the permissions and event assignments of that staff record.
-
-```sql
-update public.admin_users as staff
-set auth_user_id = identity.id
-from auth.users as identity
-where staff.id = 'STAFF_RECORD_UUID'::uuid
-  and identity.id = 'VERIFIED_AUTH_USER_UUID'::uuid
-  and lower(identity.email) = lower(staff.email)
-  and identity.email_confirmed_at is not null
-  and staff.status = 'active'
-returning staff.email, staff.role;
-```
-
-To remove staff access immediately, disable the staff record in Settings. To remove only the OTP/Google link, clear its `auth_user_id` and revoke its existing staff sessions. A matching email by itself never grants a staff session.
+1. Enable 2-Step Verification on the club Gmail account and create a [Google app password](https://myaccount.google.com/apppasswords) for CLUB SZN.
+2. Set `GMAIL_USER` to the full Gmail address and `GMAIL_APP_PASSWORD` to the generated password in `.env.local` and in Vercel. The app uses the authenticated address for both sending and replies.
+3. Set `NEXT_PUBLIC_SITE_URL` to the public site URL, including `https://`. A Vercel URL works. Restart the local server and redeploy Vercel after changes.
+4. Enable email in Admin Settings and the **Payment verified** template in Notifications. Both are required for guest checkout.
 
 ### Security model
 
@@ -112,7 +93,8 @@ SUPABASE_URL
 SUPABASE_SERVICE_ROLE_KEY
 TICKET_SIGNING_SECRET
 CRON_SECRET
-RESEND_API_KEY, EMAIL_FROM   (when email is ready)
+GMAIL_USER
+GMAIL_APP_PASSWORD
 ```
 
 Redeploy afterwards.
@@ -176,7 +158,7 @@ Before launch, make a ₹1 test booking with a real UPI app. Check that the amou
    - confirms the booking;
    - makes a signed receipt QR available on the booking page and in My Bookings;
    - issues one ticket per pass, each with a unique ID and QR;
-   - emails the ticket link if email is connected.
+   - emails the ticket link, ticket IDs and QR codes.
 4. To refuse it, click **Reject**, give a reason (the customer sees it), and pick what happens next:
    - **Ask for a corrected UTR:** the seats stay held for 15 more minutes.
    - **Close:** the seats are released.
@@ -245,7 +227,7 @@ npm run typecheck
 npm run build
 ```
 
-`npm run test:e2e` runs a 27-step acceptance test in a real browser against a **local** Postgres and a running dev server. It refuses to write to a non-local database. It covers:
+`npm run test:e2e` runs an acceptance test in a real browser against a **local** Postgres and a running dev server. It refuses to write to a non-local database. It covers:
 
 - admin sign-in;
 - event creation and publishing;
@@ -263,7 +245,12 @@ To run it:
 # Postgres running locally, DATABASE_URL=postgres://postgres@localhost:5432/clubszn in .env.local
 npm run db:migrate
 ADMIN_PASSWORD=choose-one npm run admin:create -- --email owner@test.local --name "Test Owner"
-npm run dev     # in another terminal
+# In both terminals export the same local DATABASE_URL and a private test mailbox directory.
+export E2E_MAIL_DIR=/path/to/empty/test/mailbox
+# Set TICKET_SIGNING_SECRET to a test secret of at least 32 characters.
+# Run the dev server from the project root with SMTP intercepted.
+GMAIL_USER=club.test@gmail.com GMAIL_APP_PASSWORD=e2e-test-only-01 NODE_OPTIONS="--import=./scripts/e2e-mail.mjs" npm run dev
+# In the second terminal
 E2E_ADMIN_EMAIL=owner@test.local E2E_ADMIN_PASSWORD=choose-one npm run test:e2e
 ```
 
@@ -283,6 +270,6 @@ After changing a variable in Vercel, redeploy.
 
 - **Payment confirmation is manual.** No gateway is connected, and nothing is auto-verified. The payment module (`src/server/bookings.ts`) keeps verification in one function (`verifyPayment`). A gateway webhook (for example Razorpay) can call it later instead of an admin.
 - **WhatsApp isn't connected.** Messages are logged as skipped.
-- **Email** needs Resend credentials and a verified domain.
+- **Email** uses the sending quota of the configured Gmail account.
 - **Video uploads go straight to Supabase Storage.** The type is restricted when the upload URL is created, but the file contents aren't inspected server-side the way images are.
 - **Old Diwali photos aren't imported.** Photos under `public/assets/events/diwali-szn/images/` aren't added to the gallery automatically. Add them from the admin so nothing fake appears.

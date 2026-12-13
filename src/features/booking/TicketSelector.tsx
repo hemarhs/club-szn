@@ -1,28 +1,19 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { inr } from "@/lib/money";
 import { ArrowRight } from "@/components/ui/Icons";
-import type { BookingConfig } from "./types";
-import { startBookingAction } from "./actions";
+import { isInstagramField, type BookingConfig } from "./types";
+import { requestCheckoutCodeAction, startBookingAction } from "./actions";
 import { WaitlistForm } from "./WaitlistForm";
 import s from "./Checkout.module.css";
-
-const inr = (n: number) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: n % 1 ? 2 : 0 }).format(n);
-
-function newKey() {
-  const a = new Uint8Array(18);
-  crypto.getRandomValues(a);
-  return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 /**
  * Ticket category + quantity + attendee details. The total shown here is a
  * preview only: the server recalculates the amount from the database.
  */
-export function TicketSelector({ eventSlug, booking,member,signInRequired }: { eventSlug: string; booking: BookingConfig;member:{name:string;email:string;phone:string}|null;signInRequired:boolean }) {
+export function TicketSelector({ eventSlug, booking }: { eventSlug: string; booking: BookingConfig }) {
   const router = useRouter();
   const tiers = booking.tiers ?? [];
   const firstOpen = tiers.find((t) => (t.available ?? 0) > 0);
@@ -30,8 +21,12 @@ export function TicketSelector({ eventSlug, booking,member,signInRequired }: { e
   const [qty, setQty] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
-  const [pending, start] = useTransition();
-  const key = useRef<string>("");
+  const [reserving, start] = useTransition();
+  const [sending, send] = useTransition();
+  const pending = sending || reserving;
+  const [email, setEmail] = useState("");
+  const [challenge, setChallenge] = useState("");
+  const [otp, setOtp] = useState("");
   const [waitlist, setWaitlist] = useState(false);
 
   const tier = tiers.find((t) => t.id === tierId);
@@ -72,14 +67,28 @@ export function TicketSelector({ eventSlug, booking,member,signInRequired }: { e
     );
   }
 
-  if(signInRequired) return <Link className="btn btn--primary" href={"/login?next="+encodeURIComponent("/events/"+eventSlug+"#book")}>Sign in to book <ArrowRight/></Link>;
+  function sendCode() {
+    setError(null);
+    send(async () => {
+      const result = await requestCheckoutCodeAction({ email, eventSlug });
+      if (result.ok) {
+        setChallenge(result.data.challenge);
+        setOtp("");
+        setFields({});
+      } else {
+        setError(result.error);
+        setFields(result.fields ?? {});
+      }
+    });
+  }
 
   function submit(form: HTMLFormElement) {
     setError(null);
     const fd = new FormData(form);
-    if (!key.current) key.current = newKey();
     const extra: Record<string, string> = {};
-    for (const f of booking.extraFields ?? []) extra[f.key] = String(fd.get(`extra_${f.key}`) ?? "");
+    for (const f of booking.extraFields ?? []) {
+      if (!isInstagramField(f)) extra[f.key] = String(fd.get(`extra_${f.key}`) ?? "");
+    }
     start(async () => {
       const res = await startBookingAction({
         eventSlug,
@@ -89,14 +98,15 @@ export function TicketSelector({ eventSlug, booking,member,signInRequired }: { e
         email: fd.get("email"),
         phone: fd.get("phone"),
         extra,
-        idempotencyKey: key.current,
+        instagram: fd.get("instagram"),
+        otp,
+        challenge,
         consent: fd.get("consent") === "on",
       });
       if (res.ok) {
         router.push(res.data.url);
         return;
       }
-      key.current = ""; // allow a fresh attempt after an error
       setFields(res.fields ?? {});
       setError(res.error);
       if (res.code === "sold-out") router.refresh();
@@ -110,7 +120,6 @@ export function TicketSelector({ eventSlug, booking,member,signInRequired }: { e
         e.preventDefault();
         submit(e.currentTarget);
       }}
-      noValidate
     >
       <fieldset className={s.tiers}>
         <legend className={s.legend}>1 · Ticket</legend>
@@ -137,7 +146,7 @@ export function TicketSelector({ eventSlug, booking,member,signInRequired }: { e
                   {out ? "Sold out" : (t.available ?? 0) <= 10 ? `${t.available} left` : "Available"}
                 </small>
               </span>
-              <span className={s.tierPrice}>{t.priceInr === null ? "TBA" : inr(t.priceInr)}</span>
+              <span className={s.tierPrice}>{t.priceInr === null ? "TBA" : inr(Math.round(t.priceInr * 100))}</span>
             </label>
           );
         })}
@@ -160,20 +169,48 @@ export function TicketSelector({ eventSlug, booking,member,signInRequired }: { e
         <span className={s.legend}>3 · Your details</span>
         <label className={s.field}>
           <span>Full name</span>
-          <input defaultValue={member?.name} name="name" autoComplete="name" required maxLength={80} aria-invalid={Boolean(fields.name)} />
+          <input name="name" autoComplete="name" required maxLength={80} aria-invalid={Boolean(fields.name)} />
           {fields.name && <em>{fields.name}</em>}
         </label>
         <label className={s.field}>
           <span>Mobile number</span>
-          <input defaultValue={member?.phone} name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="98xxxxxxxx" required aria-invalid={Boolean(fields.phone)} />
+          <input name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="98xxxxxxxx" required aria-invalid={Boolean(fields.phone)} />
           {fields.phone && <em>{fields.phone}</em>}
         </label>
         <label className={s.field}>
           <span>Email</span>
-          <input defaultValue={member?.email} readOnly={Boolean(member?.email)} name="email" type="email" autoComplete="email" required aria-invalid={Boolean(fields.email)} />
+          <input
+            name="email" type="email" autoComplete="email" required
+            value={email} disabled={pending} aria-invalid={Boolean(fields.email)}
+            onChange={e => {
+              setEmail(e.target.value);
+              setChallenge("");
+              setOtp("");
+              setError(null);
+              setFields({});
+            }}
+          />
           {fields.email && <em>{fields.email}</em>}
         </label>
-        {(booking.extraFields ?? []).map((f) => (
+        <label className={s.field}>
+          <span>Instagram username</span>
+          <input name="instagram" placeholder="@username" required maxLength={31} autoCapitalize="none"
+            spellCheck={false} aria-invalid={Boolean(fields.instagram)} />
+          {fields.instagram && <em>{fields.instagram}</em>}
+        </label>
+        <p className={s.inlineNote}>Verify your email to continue. We’ll send your tickets here after payment approval.</p>
+        <button type="button" className="btn btn--ghost" onClick={sendCode} disabled={pending || !email.trim()}>
+          {sending ? "Sending code…" : challenge ? "Resend email code" : "Send email code"}
+        </button>
+        {challenge && (
+          <label className={s.field}>
+            <span>Email verification code</span>
+            <small role="status">We sent a six-digit code to {email}. It expires in 10 minutes.</small>
+            <input name="otp" value={otp} onChange={e => setOtp(e.target.value)} required
+              autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} />
+          </label>
+        )}
+        {(booking.extraFields ?? []).filter(f => !isInstagramField(f)).map((f) => (
           <label key={f.key} className={s.field}>
             <span>
               {f.label}
@@ -197,7 +234,7 @@ export function TicketSelector({ eventSlug, booking,member,signInRequired }: { e
         <span>
           {qty} × {tier?.name ?? "ticket"}
         </span>
-        <strong>{inr(total)}</strong>
+        <strong>{inr(Math.round(total * 100))}</strong>
       </div>
 
       {error && (
@@ -206,8 +243,8 @@ export function TicketSelector({ eventSlug, booking,member,signInRequired }: { e
         </p>
       )}
 
-      <button type="submit" className="btn btn--primary" disabled={pending || !tier}>
-        {pending ? "Reserving your tickets…" : "Continue to payment"} <ArrowRight />
+      <button type="submit" className="btn btn--primary" disabled={pending || !tier || !challenge || otp.length !== 6}>
+        {reserving ? "Checking your code…" : "Continue to payment"} <ArrowRight />
       </button>
       <button type="button" className={s.linkBtn} onClick={() => setWaitlist(true)}>
         Can&apos;t find what you want? Join the waitlist
