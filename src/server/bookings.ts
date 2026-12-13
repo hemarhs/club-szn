@@ -51,15 +51,8 @@ export const bookingInput = z.object({
 });
 export type BookingInput = z.input<typeof bookingInput>;
 
-export const utrSchema = z
-  .string()
-  .trim()
-  .transform((v) => v.replace(/\s+/g, "").toUpperCase())
-  .pipe(
-    z
-      .string()
-      .regex(/^[A-Z0-9]{6,35}$/, "Enter the UPI transaction reference (UTR) exactly as shown in your UPI app"),
-  );
+export const utrSchema = z.string().regex(/^[0-9]{6,35}$/, "Enter a UPI transaction reference of 6 to 35 digits.");
+const payerNameSchema = z.string().trim().min(1, "Enter the name on the paying UPI account.").max(80);
 
 export function bookingUrl(code: string, token: string) {
   return `${siteUrl()}/booking/${code}?k=${token}`;
@@ -319,11 +312,11 @@ export async function submitPayment(args: {
   code: string;
   token: string;
   utr: string;
-  payerName?: string | null;
+  payerName: string;
   screenshotPath?: string | null;
 }) {
   const utr = utrSchema.parse(args.utr);
-  const payerName = args.payerName ? z.string().trim().max(80).parse(args.payerName) || null : null;
+  const payerName = payerNameSchema.parse(args.payerName);
   const { ip } = await requestMeta();
   if (!(await rateLimit(`utr:${ip}`, 10, 600)).allowed) {
     throw new UserError("Too many attempts. Please wait a few minutes and try again.", "rate-limited");

@@ -5,7 +5,7 @@ import { SCREENSHOT_MAX_BYTES, newObjectPath, putObject, removeObjects, sniffIma
 import { isDbConfigured } from "@/server/db";
 
 /**
- * Customer submits the UPI transaction reference (UTR) and, optionally, a
+ * Customer submits the numeric UTR, payer name and, optionally, a
  * screenshot. The screenshot is stored in the PRIVATE bucket and is only
  * supporting information for the admin: it never confirms anything.
  */
@@ -24,7 +24,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ code: s
   }
   const token = String(form.get("k") ?? "");
   const utr = String(form.get("utr") ?? "");
-  const payerName = String(form.get("payerName") ?? "");
+  const payerName = form.get("payerName");
+  if (typeof payerName !== "string") {
+    return NextResponse.json({ ok: false, error: "Enter the name on the paying UPI account." }, { status: 400 });
+  }
   const file = form.get("screenshot");
 
   let screenshotPath: string | null = null;

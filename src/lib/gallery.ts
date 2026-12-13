@@ -1,5 +1,7 @@
 import type { Orientation } from "./types";
 
+export const GALLERY_PHOTO_MAX_MB = 25;
+
 /** Tile shapes for the editorial gallery grid (12 columns on desktop, 2 on mobile). */
 export type TileShape = Orientation | "feature" | "wide";
 

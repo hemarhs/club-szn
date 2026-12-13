@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { GALLERY_PHOTO_MAX_MB } from "@/lib/gallery";
 import type { FormAction } from "./ActionForm";
 import { ACCEPT_MEDIA, uploadDirect } from "./directUpload";
 import s from "./admin.module.css";
@@ -76,7 +77,7 @@ export function MediaUploader({ eventId, addMedia }: { eventId: string; addMedia
         }}
         style={{ border: `1px dashed ${drag ? "var(--a-accent, #a98bff)" : "var(--a-line)"}`, borderRadius: 4, padding: 16 }}
       >
-        <span className={s.label}>Photos (JPG, PNG, WebP, AVIF up to 20 MB) or videos (MP4, WebM, MOV up to 200 MB)</span>
+        <span className={s.label}>Photos (JPG, PNG, WebP, AVIF up to {GALLERY_PHOTO_MAX_MB} MB) or videos (MP4, WebM, MOV up to 200 MB)</span>
         <span className={s.help}>Select several files at once (Ctrl or Shift + click), or drag them here. Up to {MAX_FILES} per batch.</span>
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
           <button type="button" className={`${s.btn} ${s.sm}`} disabled={busy} onClick={() => input.current?.click()}>
