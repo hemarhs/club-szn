@@ -178,6 +178,30 @@ try {
     }
   });
 
+  await step("Public navigation fits small phones, landscape and laptop screens", async () => {
+    const page = await customer.newPage();
+    try {
+      await page.goto(BASE);
+      await page.evaluate(() => document.fonts.ready);
+      await page.locator('[aria-controls="mobile-menu"]').click();
+      const menu = page.getByRole("dialog", { name: "Menu" });
+      await menu.waitFor();
+      for (const [width, height] of [[320, 568], [844, 390], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        assert(await menu.evaluate(el => el.scrollHeight <= el.clientHeight + 1), `menu clipped at ${width}px`);
+        assert(await page.locator("#hero-title").evaluate(el => el.getBoundingClientRect().right <= innerWidth),
+          `headline overflows at ${width}px`);
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await menu.waitFor({ state: "hidden" });
+      await page.waitForFunction(() => document.documentElement.style.overflow !== "hidden");
+      await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /Events/i }).click();
+      await page.waitForURL(BASE + "/events");
+    } finally {
+      await page.close();
+    }
+  });
+
   await step("01 Admin routes are protected; wrong password is refused", async () => {
     const r = await fetch(`${BASE}/admin/bookings`, { redirect: "manual" });
     assert([302, 303, 307, 308].includes(r.status), `expected redirect, got ${r.status}`);
@@ -363,6 +387,19 @@ try {
     assert(/not confirmed|verify|verification/i.test(body), "payment disclaimer shown");
     assert(!/payment successful/i.test(body), "must not claim success");
     await shot(cp, "customer-payment");
+    try {
+      for (const [width, height] of [[320, 568], [1024, 768], [1366, 768]]) {
+        await cp.setViewportSize({ width, height });
+        const fits = await cp.locator("main input, main button, main img").evaluateAll(controls =>
+          controls.every(el => {
+            const rect = el.getBoundingClientRect();
+            return rect.left >= 0 && rect.right <= innerWidth && (el.tagName !== "BUTTON" || el.scrollWidth <= el.clientWidth + 1);
+          }));
+        assert(fits, `payment controls clipped at ${width}px`);
+      }
+    } finally {
+      await cp.setViewportSize({ width: 390, height: 844 });
+    }
   });
 
   await step("07 Refreshing the payment page does not restart the timer", async () => {

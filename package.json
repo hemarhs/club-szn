@@ -18,7 +18,6 @@
     "@supabase/supabase-js": "^2.120.0",
     "framer-motion": "^15.0.1",
     "jsqr": "^1.4.0",
-    "lenis": "^1.3.30",
     "next": "^16.5.1",
     "nodemailer": "10.6.6",
     "postgres": "^4.3.0",

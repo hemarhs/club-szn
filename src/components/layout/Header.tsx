@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { navigation, site } from "@/data/site";
 import { Logo } from "@/components/ui/Logo";
@@ -27,6 +27,7 @@ const ease = [0.16, 1, 0.3, 1] as const;
 type AccountLink = { label: string; href: string; initial?: string };
 export function Header({ logoSrc, account = { label: "Admin sign in", href: "/admin/login" } }: { logoSrc: string | null; account?:AccountLink }) {
   const pathname = usePathname();
+  const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -37,6 +38,14 @@ export function Header({ logoSrc, account = { label: "Admin sign in", href: "/ad
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia("(min-width: 1000px)");
+    const close = () => setOpen(false);
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, [open]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -147,7 +156,7 @@ export function Header({ logoSrc, account = { label: "Admin sign in", href: "/ad
             initial={{ clipPath: "circle(0% at calc(100% - 44px) 36px)" }}
             animate={{ clipPath: "circle(150% at calc(100% - 44px) 36px)" }}
             exit={{ clipPath: "circle(0% at calc(100% - 44px) 36px)" }}
-            transition={{ duration: 0.9, ease: easeIO }}
+            transition={{ duration: reduce ? 0 : 0.32, ease: easeIO }}
           >
             <div className={s.ovGlow} aria-hidden />
             <div className={s.ovTop}>
@@ -164,7 +173,7 @@ export function Header({ logoSrc, account = { label: "Admin sign in", href: "/ad
                         initial={{ y: "110%", rotate: 4 }}
                         animate={{ y: 0, rotate: 0 }}
                         exit={{ y: "110%" }}
-                        transition={{ duration: 0.9, ease, delay: 0.22 + i * 0.06 }}
+                        transition={{ duration: reduce ? 0 : 0.35, ease, delay: reduce ? 0 : 0.04 + i * 0.02 }}
                       >
                         <Link
                           href={item.href}
@@ -187,7 +196,7 @@ export function Header({ logoSrc, account = { label: "Admin sign in", href: "/ad
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              transition={{ delay: 0.55, duration: 0.6 }}
+              transition={{ delay: reduce ? 0 : 0.15, duration: reduce ? 0 : 0.25 }}
             >
               <a href={site.social.instagram.url} target="_blank" rel="noopener noreferrer">
                 <Instagram /> {site.social.instagram.handle}

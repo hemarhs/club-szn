@@ -1,20 +1,19 @@
 "use client";
 
+import { useStaticScroll } from "@/components/fx/useStaticScroll";
+
 import Link from "next/link";
 import { SmartImage } from "@/components/ui/Media";
 import type { Resolved, ImageItem } from "@/lib/types";
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { useRef } from "react";
+import { motion, useInView, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { useEffect, useRef } from "react";
 import { site } from "@/data/site";
 import { ArrowRight, ArrowUpRight } from "@/components/ui/Icons";
 import { LightField } from "@/components/fx/LightField";
 import { FitText } from "@/components/fx/FitText";
 import { LocalTime } from "@/components/fx/LocalTime";
 import { Magnetic } from "@/components/ui/Magnetic";
-import { useIntroReady } from "@/lib/intro";
 import s from "./Hero.module.css";
-
-const ease = [0.16, 1, 0.3, 1] as const;
 
 interface Props {
   video: string | null;
@@ -22,25 +21,28 @@ interface Props {
   memory?: { title: string; slug: string };
 }
 
-/** Splits a word into letters that rise one after another. */
-function Letters({ text, delay, play, step = 0.05 }: { text: string; delay: number; play: boolean; step?: number }) {
+function HeroVideo({ src, poster }: { src: string; poster?: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const visible = useInView(ref);
   const reduce = useReducedMotion();
-  return (
-    <>
-      {Array.from(text).map((ch, i) => (
-        <span key={i} className={s.letterMask}>
-          <motion.span
-            className={s.letter}
-            initial={reduce ? false : { y: "105%" }}
-            animate={play ? { y: 0 } : undefined}
-            transition={{ duration: 1.5, ease, delay: delay + i * step }}
-          >
-            {ch === " " ? " " : ch}
-          </motion.span>
-        </span>
-      ))}
-    </>
-  );
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    if (visible && !reduce) void video.play().catch(() => {});
+    else video.pause();
+  }, [visible, reduce, src]);
+  return <video ref={ref} className={s.media} src={src} poster={poster} muted loop playsInline preload={poster ? "none" : "metadata"} aria-hidden />;
+}
+
+/** Splits a word into letters that rise one after another. */
+function Letters({ text }: { text: string }) {
+  return Array.from(text).map((ch, i) => (
+    <span key={i} className={s.letterMask}>
+      <span className={s.letter} style={{ animationDelay: `${i * 30}ms` }}>
+        {ch === " " ? " " : ch}
+      </span>
+    </span>
+  ));
 }
 
 export function Hero({ video, image, memory }: Props) {
@@ -64,33 +66,25 @@ export function Hero({ video, image, memory }: Props) {
     if (!kids.length) return fitted;
     const top = Math.min(...kids.map((k) => k.getBoundingClientRect().top));
     const breath = Math.max(28, window.innerHeight * 0.07);
-    const free = top - labels.getBoundingClientRect().bottom - breath;
+    const overflow = Math.max(0, (ref.current?.offsetHeight ?? 0) - window.innerHeight);
+    const free = top - labels.getBoundingClientRect().bottom - breath - overflow;
     const h = mark.offsetHeight;
     if (h <= 0) return fitted;
     return Math.max(48, fitted * ((h + free) / h));
   };
-  const reduce = useReducedMotion();
-  const ready = useIntroReady();
-  const play = ready || !!reduce;
-
+  const still = useStaticScroll();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const bgY = useTransform(scrollYProgress, [0, 1], ["0%", reduce ? "0%" : "22%"]);
-  const bgScale = useTransform(scrollYProgress, [0, 1], [1, reduce ? 1 : 1.12]);
-  const markY = useTransform(scrollYProgress, [0, 1], ["0%", reduce ? "0%" : "-28%"]);
+  const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "22%"]);
+  const bgScale = useTransform(scrollYProgress, [0, 1], [1, 1.12]);
+  const markY = useTransform(scrollYProgress, [0, 1], ["0%", "-28%"]);
   const fade = useTransform(scrollYProgress, [0, 0.55], [1, 0]);
-
-  const fadeIn = (delay: number, y = 16) => ({
-    initial: reduce ? false : { opacity: 0, y },
-    animate: play ? { opacity: 1, y: 0 } : undefined,
-    transition: { duration: 1.2, ease, delay },
-  });
 
   return (
     <section ref={ref} className={s.hero} aria-labelledby="hero-title">
       {/* Atmosphere / media */}
-      <motion.div className={s.bg} style={{ y: bgY, scale: bgScale }}>
+      <motion.div className={s.bg} style={{ y: still ? 0 : bgY, scale: still ? 1 : bgScale }}>
         {video ? (
-          <video className={s.media} src={video} poster={image.available ? image.src : undefined} autoPlay muted loop playsInline preload="metadata" aria-hidden />
+          <HeroVideo src={video} poster={image.available ? image.src : undefined} />
         ) : image.available ? (
           <SmartImage item={image} priority sizes="100vw" imgClassName={s.media} quality={75} quiet />
         ) : (
@@ -100,68 +94,42 @@ export function Hero({ video, image, memory }: Props) {
       <div className={s.vignette} aria-hidden />
 
       {/* Cinematic letterbox that opens on load */}
-      <motion.span
-        className={`${s.bar} ${s.barTop}`}
-        aria-hidden
-        initial={reduce ? false : { scaleY: 1 }}
-        animate={play ? { scaleY: 0 } : undefined}
-        transition={{ duration: 1.6, ease: [0.76, 0, 0.24, 1], delay: 0.05 }}
-      />
-      <motion.span
-        className={`${s.bar} ${s.barBottom}`}
-        aria-hidden
-        initial={reduce ? false : { scaleY: 1 }}
-        animate={play ? { scaleY: 0 } : undefined}
-        transition={{ duration: 1.6, ease: [0.76, 0, 0.24, 1], delay: 0.05 }}
-      />
+      <span className={`${s.bar} ${s.barTop}`} aria-hidden />
+      <span className={`${s.bar} ${s.barBottom}`} aria-hidden />
 
-      <motion.div className={s.frame} style={{ opacity: fade }}>
+      <motion.div className={s.frame} style={{ opacity: still ? 1 : fade }}>
         {/* Editorial label row */}
-        <motion.div ref={labelsRef} className={`container ${s.labels}`} {...fadeIn(0.5, 0)}>
+        <div ref={labelsRef} className={`container ${s.labels}`}>
           <span>
             <b>Club SZN</b> — Social &amp; events community
           </span>
           <span className={s.hideSm}>Chennai, Tamil Nadu · 13.08° N 80.27° E</span>
           <LocalTime />
-        </motion.div>
+        </div>
 
         <div ref={contentRef} className={`container ${s.content}`}>
           <div className={s.titleCol}>
             {memory && (
-              <motion.div {...fadeIn(0.9)}>
+              <div>
                 <Link href={`/memories/${memory.slug}`} className={s.now} data-cursor="Relive">
                   <span className={s.nowDot} aria-hidden />
                   <span className={s.nowLabel}>Now showing</span>
                   <span className={s.nowTitle}>{memory.title} — Memories</span>
                   <ArrowUpRight />
                 </Link>
-              </motion.div>
+              </div>
             )}
             <h1 id="hero-title" className={s.title} aria-label="It's your SZN.">
               <span className={s.tLine} aria-hidden>
-                <motion.span
-                  className={s.tCaps}
-                  initial={reduce ? false : { y: "110%" }}
-                  animate={play ? { y: 0 } : undefined}
-                  transition={{ duration: 1.4, ease, delay: 0.55 }}
-                >
-                  It&apos;s your
-                </motion.span>
+                <span className={s.tCaps}>It&apos;s your</span>
               </span>
               <span className={s.tLine} aria-hidden>
-                <motion.span
-                  className={`${s.tSerif} metal`}
-                  initial={reduce ? false : { y: "110%" }}
-                  animate={play ? { y: 0 } : undefined}
-                  transition={{ duration: 1.4, ease, delay: 0.68 }}
-                >
-                  SZN.
-                </motion.span>
+                <span className={`${s.tSerif} metal`}>SZN.</span>
               </span>
             </h1>
           </div>
 
-          <motion.div className={s.side} {...fadeIn(1.15)}>
+          <div className={s.side}>
             <p className={s.lede}>
               Parties, celebrations and gatherings for good people in {site.location.city}. Come for the night, stay for
               the community.
@@ -176,20 +144,20 @@ export function Hero({ video, image, memory }: Props) {
                 Our community
               </Link>
             </div>
-          </motion.div>
+          </div>
         </div>
       </motion.div>
 
       {/* Full-bleed wordmark */}
-      <motion.div ref={markRef} className={s.mark} style={{ y: markY }} aria-hidden>
+      <motion.div ref={markRef} className={s.mark} style={{ y: still ? 0 : markY }} aria-hidden>
         <div className={s.markInner}>
           <FitText className={s.word} fallback="min(26vw, 34svh)" maxSize={capWordmark}>
-            <Letters text="CLUB SZN" delay={0.35} play={play} />
+            <Letters text="CLUB SZN" />
           </FitText>
         </div>
       </motion.div>
 
-      <motion.a href="#featured" className={s.scroll} aria-label="Scroll to featured events" {...fadeIn(1.4, 0)}>
+      <a href="#featured" className={s.scroll} aria-label="Scroll to featured events">
         <svg viewBox="0 0 60 60" aria-hidden>
           <circle cx="30" cy="30" r="28" className={s.scrollTrack} />
           <motion.circle cx="30" cy="30" r="28" className={s.scrollFill} style={{ pathLength: scrollYProgress }} />
@@ -198,7 +166,7 @@ export function Hero({ video, image, memory }: Props) {
           ↓
         </span>
         <span className={s.scrollText}>Scroll</span>
-      </motion.a>
+      </a>
     </section>
   );
 }
