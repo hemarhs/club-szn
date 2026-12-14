@@ -4,7 +4,7 @@ import { z } from "zod";
 import { isInstagramField } from "@/features/booking/types";
 import { db, jsonb, type Sql, type Tx } from "./db";
 import crypto from "node:crypto";
-import { bookingToken, randomCode, sha256, safeEqual } from "./crypto";
+import { bookingToken, existingBookingToken, randomCode, sha256, safeEqual } from "./crypto";
 import { audit, bookingHistory } from "./audit";
 import { deliver, notifyAdmins, queue } from "./notify";
 import { getSetting, paymentReady } from "./settings";
@@ -66,8 +66,8 @@ export async function expireStaleHolds(sql: Sql = db()) {
   const rows = await sql<{ booking_id: string }[]>`select booking_id from expire_stale_holds()`;
   if (!rows.length) return 0;
   const ids = rows.map((r) => r.booking_id);
-  const details = await sql<{ id: string; code: string; name: string; email: string; title: string }[]>`
-    select b.id, b.code, coalesce(b.extra->>'Buyer name', c.name) as name, coalesce(b.receipt_email, c.email) as email, e.title from bookings b
+  const details = await sql<{ id: string; code: string; access_hash: string; name: string; email: string; title: string }[]>`
+    select b.id, b.code, b.access_hash, coalesce(b.extra->>'Buyer name', c.name) as name, coalesce(b.receipt_email, c.email) as email, e.title from bookings b
       join customers c on c.id = b.customer_id join events e on e.id = b.event_id
      where b.id = any(${ids}::uuid[])`;
   const pay = await getSetting("payment", sql);
@@ -78,7 +78,7 @@ export async function expireStaleHolds(sql: Sql = db()) {
         sql,
         "booking_expired",
         { email: d.email },
-        { customerName: d.name, bookingCode: d.code, eventTitle: d.title, supportContact: supportContact(pay), bookingUrl: bookingUrl(d.code, bookingToken(d.id)) },
+        { customerName: d.name, bookingCode: d.code, eventTitle: d.title, supportContact: supportContact(pay), bookingUrl: bookingUrl(d.code, existingBookingToken(d.id, d.access_hash)) },
         d.id,
       )),
     );
@@ -318,9 +318,6 @@ export async function submitPayment(args: {
   const utr = utrSchema.parse(args.utr);
   const payerName = payerNameSchema.parse(args.payerName);
   const { ip } = await requestMeta();
-  if (!(await rateLimit(`utr:${ip}`, 10, 600)).allowed) {
-    throw new UserError("Too many attempts. Please wait a few minutes and try again.", "rate-limited");
-  }
   const sql = db();
   await expireStaleHolds(sql);
 
@@ -533,7 +530,7 @@ export async function verifyPayment(admin: AdminSession, paymentId: string, rece
       ip,
     });
     await audit(tx, admin, { action: "tickets.issued", entityType: "booking", entityId: r.booking_id, summary: `${count} ticket(s) for ${r.code}`, ip });
-    const token = bookingToken(r.booking_id);
+    const token = existingBookingToken(r.booking_id, r.access_hash);
     notifIds = await queue(
       tx,
       "payment_verified",
@@ -592,7 +589,7 @@ export async function rejectPayment(
                    hold_expires_at = now() + make_interval(mins => ${Math.max(holdMinutes, 15)}), updated_at = now()
                  where id = ${r.booking_id}`;
         await tx`insert into payments (booking_id, amount_paise) values (${r.booking_id}, ${r.amount_paise})`;
-        token = bookingToken(r.booking_id);
+        token = existingBookingToken(r.booking_id, r.access_hash);
         nextStep = `Your tickets are held for ${Math.max(holdMinutes, 15)} more minutes. Submit the correct UTR here: ${bookingUrl(r.code, token)}`;
       } else if (r.booking_status !== "expired") {
         if (r.inventory_state === "held") {

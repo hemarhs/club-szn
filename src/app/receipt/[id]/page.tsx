@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { receiptSignature, safeEqual } from "@/server/crypto";
+import { validReceiptSignature } from "@/server/crypto";
 import { db } from "@/server/db";
 import { dateTime, inr } from "@/lib/money";
 import { PAYMENT_STATUS } from "@/lib/status";
@@ -14,7 +14,7 @@ export default async function ReceiptPage({ params, searchParams }: {
   searchParams: Promise<{ s?: string }>;
 }) {
   const [{ id }, { s: signature }] = await Promise.all([params, searchParams]);
-  if (!z.uuid().safeParse(id).success || typeof signature !== "string" || !safeEqual(receiptSignature(id), signature)) notFound();
+  if (!z.uuid().safeParse(id).success || typeof signature !== "string" || !validReceiptSignature(id, signature)) notFound();
   const [payment] = await db()<{ amount_paise: number; status: "verified" | "refund_pending" | "refunded"; verified_at: Date }[]>`
     select amount_paise, status, verified_at from payments
     where id = ${id} and verified_at is not null and status in ('verified', 'refund_pending', 'refunded')`;

@@ -3,7 +3,7 @@ import { db } from "./db";
 import { parseTicketPayload } from "./crypto";
 import { audit } from "./audit";
 import { canCheckInEvent, type AdminSession } from "./auth";
-import { requestMeta } from "./request";
+import { rateLimit, requestMeta } from "./request";
 import { UserError } from "./errors";
 
 export type ScanResult = {
@@ -27,11 +27,14 @@ export type ScanResult = {
  * unique index on admitted check-ins means two staff phones scanning the same
  * ticket at the same moment can't both admit it.
  */
-export async function scanTicket(admin: AdminSession, eventId: string, raw: string): Promise<ScanResult> {
+export async function scanTicket(admin: AdminSession, eventId: string, raw: string, manual: boolean): Promise<ScanResult> {
   if (!canCheckInEvent(admin, eventId)) throw new UserError("You aren't assigned to check in at this event.", "forbidden");
   const sql = db();
   const { ip } = await requestMeta();
-  const parsed = parseTicketPayload(String(raw).slice(0, 200));
+  if (!(await rateLimit(`scan:${admin.id}`, 120, 60)).allowed) {
+    throw new UserError("Too many ticket checks. Wait a minute and try again.", "rate-limited");
+  }
+  const parsed = raw.length <= 200 ? parseTicketPayload(raw) : null;
   const scanned = String(raw).trim().slice(0, 120);
 
   const log = async (result: ScanResult["result"], ticketId: string | null) => {
@@ -39,7 +42,8 @@ export async function scanTicket(admin: AdminSession, eventId: string, raw: stri
               values (${ticketId}, ${eventId}, ${scanned}, ${result}, ${admin.id})`;
   };
 
-  if (!parsed || (parsed.signed && !parsed.validSignature)) {
+  // A camera scan must carry a signature. Staff can still type an ID manually.
+  if (!parsed || (parsed.signed ? !parsed.validSignature : !manual)) {
     await log("invalid", null);
     return { result: "invalid", message: parsed ? "This QR code is not a genuine CLUB SZN ticket." : "Not a CLUB SZN ticket code." };
   }
@@ -89,6 +93,9 @@ export async function scanTicket(admin: AdminSession, eventId: string, raw: stri
 
   if (t.event_id !== eventId) {
     await log("wrong_event", t.id);
+    if (!canCheckInEvent(admin, t.event_id)) {
+      return { result: "wrong_event", message: "This ticket is for another event." };
+    }
     return { result: "wrong_event", message: `This ticket is for ${t.event_title}, not this event.`, ticket: info() };
   }
   if (t.status === "cancelled" || t.booking_status === "cancelled") {
@@ -112,7 +119,7 @@ export async function scanTicket(admin: AdminSession, eventId: string, raw: stri
       if (!u) return null;
       await tx`insert into checkins (ticket_id, event_id, scanned_code, result, admin_id)
                values (${t.id}, ${eventId}, ${scanned}, 'admitted', ${admin.id})`;
-      await audit(tx, admin, { action: "ticket.checked_in", entityType: "ticket", entityId: t.id, summary: `${t.code} · ${t.holder_name}`, ip });
+      await audit(tx, admin, { action: "ticket.checked_in", entityType: "ticket", entityId: t.id, summary: `${t.code} · ${t.holder_name}`, after: { method: manual ? "manual" : "qr" }, ip });
       return u;
     });
     if (!admitted) {

@@ -1,8 +1,9 @@
 import "server-only";
+import { signingConfigured } from "./production-config";
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db } from "./db";
-import { safeEqual, sha256 } from "./crypto";
+import { safeEqual, sha256, signingKey } from "./crypto";
 import { UserError } from "./errors";
 import { emailConfigured, sendDirectEmail } from "./notify";
 import { getSetting, paymentReady } from "./settings";
@@ -14,9 +15,8 @@ const validityMs = 10 * 60_000;
 const invalidCode = "Check your six-digit code or request a new one.";
 
 function signature(email: string, event: string, id: string, expires: string, code: string) {
-  const secret = process.env.TICKET_SIGNING_SECRET;
-  if (!secret || secret.length < 32) throw new UserError("Email verification is unavailable. Please try again later.");
-  return createHmac("sha256", secret)
+  if (!signingConfigured()) throw new UserError("Email verification is unavailable. Please try again later.");
+  return createHmac("sha256", signingKey("checkout-otp"))
     .update(JSON.stringify(["checkout-email-v1", email, event, id, expires, code]))
     .digest("base64url");
 }

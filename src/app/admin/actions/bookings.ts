@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/server/db";
 import { authorize } from "@/server/auth";
 import { addNote, bookingUrl, cancelBooking, markRefunded, rejectPayment, ticketsUrl, verifyPayment } from "@/server/bookings";
-import { bookingToken } from "@/server/crypto";
+import { existingBookingToken } from "@/server/crypto";
 import { audit } from "@/server/audit";
 import { deliver, queue } from "@/server/notify";
 import { UserError, run, type ActionResult } from "@/server/errors";
@@ -60,7 +60,7 @@ export async function markRefundedAction(fd: FormData): Promise<ActionResult<nul
 export async function addNoteAction(fd: FormData): Promise<ActionResult<null>> {
   return run(async () => {
     const type = z.enum(["booking", "customer", "payment", "waitlist"]).parse(fd.get("entity_type"));
-    const perm = type === "customer" ? "customers.manage" : type === "payment" ? "payments.view" : type === "waitlist" ? "waitlist.manage" : "bookings.manage";
+    const perm = type === "customer" ? "customers.manage" : type === "payment" ? "payments.verify" : type === "waitlist" ? "waitlist.manage" : "bookings.manage";
     const admin = await authorize(perm);
     await addNote(admin, type, uuid.parse(fd.get("entity_id")), String(fd.get("body") ?? ""));
     return null;
@@ -72,12 +72,12 @@ export async function resendConfirmationAction(fd: FormData): Promise<ActionResu
     const admin = await authorize("bookings.manage");
     const id = uuid.parse(fd.get("booking_id"));
     const sql = db();
-    const [b] = await sql<{ id: string; code: string; status: string; quantity: number; name: string; email: string; phone: string; title: string; starts_at: Date | null; category: string; hold_expires_at: Date; amount_paise: number }[]>`
-      select b.id, b.code, b.status, b.quantity, coalesce(b.extra->>'Buyer name', c.name) as name, coalesce(b.receipt_email, c.email) as email, coalesce(b.extra->>'Buyer phone', c.phone) as phone, e.title, e.starts_at, t.name as category, b.hold_expires_at, b.amount_paise
+    const [b] = await sql<{ id: string; code: string; access_hash: string; status: string; quantity: number; name: string; email: string; phone: string; title: string; starts_at: Date | null; category: string; hold_expires_at: Date; amount_paise: number }[]>`
+      select b.id, b.code, b.access_hash, b.status, b.quantity, coalesce(b.extra->>'Buyer name', c.name) as name, coalesce(b.receipt_email, c.email) as email, coalesce(b.extra->>'Buyer phone', c.phone) as phone, e.title, e.starts_at, t.name as category, b.hold_expires_at, b.amount_paise
         from bookings b join customers c on c.id = b.customer_id join events e on e.id = b.event_id join ticket_categories t on t.id = b.ticket_category_id
        where b.id = ${id}`;
     if (!b) throw new UserError("Booking not found.", "not-found");
-    const token = bookingToken(b.id);
+    const token = existingBookingToken(b.id, b.access_hash);
     let ids: string[];
     if (b.status === "confirmed") {
       ids = await queue(sql, "payment_verified", { email: b.email, phone: b.phone }, {

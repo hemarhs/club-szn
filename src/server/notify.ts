@@ -157,7 +157,8 @@ async function sendEmail(to: string, subject: string, body: string, tickets: Tic
     const result = await transport.sendMail({
       from: { name: "CLUB SZN", address: auth.user },
       to: { name: "", address: to },
-      subject,
+      // Normalize after interpolation, including previously queued messages.
+      subject: subject.replace(/[\r\n]+/g, " "),
       text: [body, ...tickets.map(t => "Ticket ID " + t.cid)].join("\n"),
       html: emailHtml(subject, body, tickets),
       attachments: tickets,

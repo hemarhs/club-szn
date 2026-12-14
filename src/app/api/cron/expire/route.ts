@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db, isDbConfigured } from "@/server/db";
 import { expireStaleHolds } from "@/server/bookings";
 import { deliver } from "@/server/notify";
+import { cronConfigured } from "@/server/production-config";
 import { safeEqual } from "@/server/crypto";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
-  if (!secret || secret.length < 16) return NextResponse.json({ error: "CRON_SECRET is not configured" }, { status: 503 });
+  if (!secret || !cronConfigured()) return NextResponse.json({ error: "CRON_SECRET is not configured" }, { status: 503 });
   const header = req.headers.get("authorization") ?? "";
   if (!safeEqual(header, `Bearer ${secret}`)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!isDbConfigured()) return NextResponse.json({ error: "Database not configured" }, { status: 503 });

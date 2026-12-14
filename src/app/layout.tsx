@@ -31,6 +31,9 @@ const mono = JetBrains_Mono({
   display: "swap",
 });
 
+// Every HTML document needs a nonce that matches its own response policy.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: {

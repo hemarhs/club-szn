@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requirePage } from "@/server/auth";
 import { db } from "@/server/db";
 import { bookingUrl, expireStaleHolds } from "@/server/bookings";
-import { bookingToken } from "@/server/crypto";
+import { existingBookingToken } from "@/server/crypto";
 import { dateTime, inr, relative } from "@/lib/money";
 import { BOOKING_STATUS, PAYMENT_STATUS, TICKET_STATUS } from "@/lib/status";
 import { ActionDialog, ActionForm } from "@/components/admin/ActionForm";
@@ -23,6 +23,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
   const [b] = await sql<
     {
       id: string;
+      access_hash: string;
       code: string;
       status: string;
       inventory_state: string;
@@ -224,7 +225,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
             {canManage && (
               <div className={s.field}>
                 <span className={s.label}>Customer’s private booking link</span>
-                <CopyText value={bookingUrl(b.code, bookingToken(b.id))} />
+                <CopyText value={bookingUrl(b.code, existingBookingToken(b.id, b.access_hash))} />
                 <span className={s.help}>Share only with this customer. It opens their booking, payment and tickets.</span>
               </div>
             )}

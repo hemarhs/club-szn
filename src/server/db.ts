@@ -1,4 +1,5 @@
 import "server-only";
+import { databaseConfigured } from "./production-config";
 import postgres, { type Sql, type ISql, type TransactionSql } from "postgres";
 
 /**
@@ -15,7 +16,7 @@ declare global {
 }
 
 export function isDbConfigured() {
-  return Boolean(process.env.DATABASE_URL);
+  return databaseConfigured();
 }
 
 export class NotConfiguredError extends Error {
@@ -40,7 +41,7 @@ declare global {
 
 export function db(): Sql {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new NotConfiguredError("DATABASE_URL");
+  if (!url || !isDbConfigured()) throw new NotConfiguredError("DATABASE_URL");
   const now = Date.now();
   const last = globalThis.__szn_sql_used ?? now;
   if (globalThis.__szn_sql && now - last > STALE_AFTER_MS) {

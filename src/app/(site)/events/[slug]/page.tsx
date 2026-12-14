@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getEvents, getEvent } from "@/server/catalog";
+import { safeJsonLd } from "@/lib/safeJsonLd";
 import { site } from "@/data/site";
 import { resolveEvent, eventVisual } from "@/lib/media";
 import { eventPlace, formatEventDate } from "@/lib/format";
@@ -86,7 +88,7 @@ export default async function EventPage({ params }: Params) {
 
   return (
     <div className={accent === "gold" ? s.ember : s.violet}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script nonce={(await headers()).get("x-nonce") ?? undefined} type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
 
       {/* ---------- Campaign hero ---------- */}
       <section className={s.hero} aria-labelledby="event-title">

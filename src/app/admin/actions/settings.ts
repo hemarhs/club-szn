@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db, jsonb } from "@/server/db";
 import { SITE_SLOTS, type SiteImage } from "@/lib/siteImages";
-import { isSafeObjectPath, readObjectHead, sniffImage } from "@/server/storage";
+import { imageLimit, isSafeObjectPath, readObjectHead, sniffImage } from "@/server/storage";
 import { validLogo } from "@/server/siteImages";
 import { authorize } from "@/server/auth";
 import { audit } from "@/server/audit";
@@ -101,7 +101,7 @@ export async function saveSiteImageAction(fd: FormData): Promise<ActionResult<nu
       const position = z.coerce.number().int().min(0).max(100);
       const fields = z.object({ x: position, y: position, alt: z.string().trim().max(160) }).parse(formObject(fd));
       const head = await readObjectHead("public", path);
-      const type = head && sniffImage(head);
+      const type = head && head.size <= imageLimit("site") && sniffImage(head.bytes);
       if (!type || !path.endsWith(`.${type.ext}`)) throw new UserError("Upload a valid site photo before saving.");
       image = { path, ...fields };
     }
@@ -190,6 +190,13 @@ export async function updateAdminAction(fd: FormData): Promise<ActionResult<null
     const extra = fd.getAll("extra").map(String).filter((p) => (GRANTABLE as string[]).includes(p));
     const { ip } = await requestMeta();
     await db().begin(async (tx) => {
+      // Serialize changes to the active Super Admin set in a stable order.
+      // Recheck the actor in case their access changed while waiting.
+      const supervisors = await tx<{ id: string }[]>`
+        select id from admin_users where role = 'super_admin' and status = 'active' order by id for update`;
+      if (!supervisors.some((row) => row.id === admin.id)) {
+        throw new UserError("Your role doesn't allow this action.", "forbidden");
+      }
       const [before] = await tx<{ email: string; role: string; status: string; extra_permissions: string[] }[]>`
         select email, role, status, extra_permissions from admin_users where id = ${id} for update`;
       if (!before) throw new UserError("Admin not found.", "not-found");
@@ -197,8 +204,7 @@ export async function updateAdminAction(fd: FormData): Promise<ActionResult<null
         throw new UserError("You can't remove your own Super Admin access or disable yourself.", "self");
       }
       if (before.role === "super_admin" && (role !== "super_admin" || status !== "active")) {
-        const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from admin_users where role = 'super_admin' and status = 'active' and id <> ${id}`;
-        if (n === 0) throw new UserError("There must always be at least one active Super Admin.", "last-super");
+        if (!supervisors.some((row) => row.id !== id)) throw new UserError("There must always be at least one active Super Admin.", "last-super");
       }
       await tx`update admin_users set role = ${role}, status = ${status}, extra_permissions = ${role === "super_admin" ? [] : extra}::text[], updated_at = now() where id = ${id}`;
       if (status === "disabled") await tx`update admin_sessions set revoked_at = now() where admin_id = ${id} and revoked_at is null`;
@@ -239,7 +245,7 @@ export async function saveTemplateAction(fd: FormData): Promise<ActionResult<nul
     const v = z
       .object({
         key: z.string().regex(/^[a-z_]+$/),
-        subject: z.string().trim().min(3).max(200),
+        subject: z.string().trim().min(3).max(200).transform((s) => s.replace(/[\r\n]+/g, " ")),
         body: z.string().trim().min(10).max(5000),
         enabled: checkbox,
       })

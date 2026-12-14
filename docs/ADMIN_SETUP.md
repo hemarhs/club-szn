@@ -288,3 +288,59 @@ After changing a variable in Vercel, redeploy.
 - **Email** uses the sending quota of the configured Gmail account.
 - **Video uploads go straight to Supabase Storage.** The type is restricted when the upload URL is created, but the file contents aren't inspected server-side the way images are.
 - **Old Diwali photos aren't imported.** Photos under `public/assets/events/diwali-szn/images/` aren't added to the gallery automatically. Add them from the admin so nothing fake appears.
+
+### Rate limits and hosting
+
+On Vercel keep system environment variables enabled so the app sees `VERCEL=1`.
+Other hosts share a single "unknown" IP bucket unless `TRUST_REAL_IP=1`.
+Only enable that option behind a proxy that overwrites X-Real-IP with one
+client address and blocks direct access to the origin.
+
+### Signing key rollout
+
+Keep the existing TICKET_SIGNING_SECRET unchanged on every instance. New
+bookings, tickets, receipts, checkout codes and local uploads use separate HKDF
+keys. Old ticket and receipt QRs still verify. Rebuilding a booking link checks
+its stored hash so resends retain the original URL. Outstanding email codes
+and local uploads from before rollout may require a resend or retry.
+The master secret still controls every purpose. Changing it requires a planned
+migration of existing links and tickets.
+
+Run `node --test scripts/client-ip.test.mjs scripts/signing.test.mjs` on Node 24
+to check host selection and compatibility with previously issued links.
+
+### Content Security Policy rollout
+
+The default is report-only. Inspect browser console violations on a Vercel
+preview, including public pages, checkout, receipt and ticket links, admin
+login and recovery, gallery, upload and check-in. Confirm images, an actual
+Instagram reel, the phone camera and a signed Supabase upload work.
+The policy uses the HTTPS origins of SUPABASE_URL and NEXT_PUBLIC_CONTACT_ENDPOINT.
+For additional external media, set CSP_MEDIA_ORIGINS to a comma-separated
+list of trusted HTTPS origins. Only include hosts you use.
+
+Set `CSP_MODE=enforce` on the preview and redeploy. Repeat the checks before
+enabling enforcement in production. To return to reporting, remove the setting
+and redeploy. Keep HTML dynamic so framework scripts and the response policy
+share the same per-request nonce. HSTS covers subdomains, so serve them all
+over HTTPS before using a custom domain.
+
+### Local permission checks
+
+In a disposable database, use two test Super Admin accounts. Confirm each
+can update a test event manager, and that neither can disable their own
+access. If each updates the other's role at the same time, at least one
+active Super Admin must remain. Check the activity log for the saved change.
+
+Open a test payment as a payment verifier and add a note. A second staff
+account with only payments.view should see the note without an editor.
+Payment notes require payments.verify, the payment write permission.
+
+### Production configuration checks
+
+Use a random database password of at least 12 characters, a separate random
+signing secret of at least 32 characters and a random cron secret of at least
+16 characters. Production rejects obvious placeholders and credentials with
+fewer than eight distinct characters. Each affected operation stops when its
+required credential is unavailable. A format check cannot measure randomness.
+Never rotate a working ticket secret without planning how to handle old links.

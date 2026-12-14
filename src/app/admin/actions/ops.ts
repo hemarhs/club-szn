@@ -14,10 +14,10 @@ import { removeObjects } from "@/server/storage";
 
 /* ---------------- Check-in ---------------- */
 
-export async function scanTicketAction(eventId: string, code: string): Promise<ActionResult<ScanResult>> {
+export async function scanTicketAction(eventId: string, code: string, manual = false): Promise<ActionResult<ScanResult>> {
   return run(async () => {
     const admin = await authorize("checkin.scan");
-    return scanTicket(admin, uuid.parse(eventId), String(code ?? ""));
+    return scanTicket(admin, uuid.parse(eventId), String(code ?? ""), z.boolean().parse(manual));
   });
 }
 

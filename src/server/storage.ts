@@ -2,6 +2,8 @@ import "server-only";
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import { GALLERY_PHOTO_MAX_MB } from "@/lib/gallery";
+import { signingKey } from "./crypto";
 import { NotConfiguredError } from "./db";
 
 /**
@@ -81,7 +83,7 @@ export async function putObject(bucket: Bucket, objectPath: string, body: Buffer
   }
   const file = path.join(LOCAL_ROOT, bucket, objectPath);
   await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, body);
+  await fs.writeFile(file, body, { flag: "wx" });
 }
 
 export async function getObject(bucket: Bucket, objectPath: string): Promise<Buffer | null> {
@@ -104,8 +106,8 @@ export async function getObject(bucket: Bucket, objectPath: string): Promise<Buf
   }
 }
 
-/** The first `n` bytes of an object, to check what was really uploaded. */
-export async function readObjectHead(bucket: Bucket, objectPath: string, n = 64): Promise<Buffer | null> {
+/** Read only the prefix and the total stored size, independent of the browser's declaration. */
+export async function readObjectHead(bucket: Bucket, objectPath: string, n = 64) {
   if (!isSafeObjectPath(objectPath)) return null;
   const driver = requireDriver();
   if (driver === "supabase") {
@@ -116,14 +118,31 @@ export async function readObjectHead(bucket: Bucket, objectPath: string, n = 64)
     });
     if (res.status === 404 || res.status === 400) return null;
     if (!res.ok) throw new Error(`Storage read failed (${res.status})`);
-    return Buffer.from(await res.arrayBuffer()).subarray(0, n);
+    const size = res.status === 206
+      ? Number(res.headers.get("content-range")?.match(/^bytes 0-\d+\/(\d+)$/i)?.[1])
+      : Number(res.headers.get("content-length") ?? NaN);
+    const reader = res.body?.getReader();
+    if (!reader) return null;
+    try {
+      if (!Number.isSafeInteger(size) || size < 0) throw new Error("Storage size unavailable");
+      const bytes = Buffer.alloc(Math.min(n, size));
+      let offset = 0;
+      while (offset < bytes.length) {
+        const { done, value } = await reader.read();
+        if (done) throw new Error("Storage returned an incomplete prefix");
+        offset += Buffer.from(value.buffer, value.byteOffset, value.byteLength).copy(bytes, offset);
+      }
+      return { bytes, size };
+    } finally {
+      await reader.cancel();
+    }
   }
   try {
     const fh = await fs.open(path.join(LOCAL_ROOT, bucket, objectPath), "r");
     try {
       const buf = Buffer.alloc(n);
       const { bytesRead } = await fh.read(buf, 0, n, 0);
-      return buf.subarray(0, bytesRead);
+      return { bytes: buf.subarray(0, bytesRead), size: (await fh.stat()).size };
     } finally {
       await fh.close();
     }
@@ -151,12 +170,8 @@ export async function removeObjects(bucket: Bucket, objectPaths: string[]) {
 
 /* ---------- Direct browser uploads (large files such as video) ---------- */
 
-function localUploadSecret() {
-  return process.env.TICKET_SIGNING_SECRET || "dev-only-upload-secret";
-}
-
 export function signLocalUpload(objectPath: string, expires: number) {
-  return crypto.createHmac("sha256", localUploadSecret()).update(`${objectPath}:${expires}`).digest("base64url");
+  return crypto.createHmac("sha256", signingKey("local-upload")).update(`${objectPath}:${expires}`).digest("base64url");
 }
 
 /**
@@ -169,7 +184,7 @@ export async function createDirectUpload(objectPath: string, contentType: string
     const sb = supabase()!;
     const res = await fetch(`${sb.url}/object/upload/sign/${sb.buckets.public}/${objectPath}`, {
       method: "POST",
-      headers: { authorization: `Bearer ${sb.key}`, apikey: sb.key, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${sb.key}`, apikey: sb.key, "content-type": "application/json", "x-upsert": "false" },
       body: "{}",
     });
     if (!res.ok) throw new Error(`Could not create upload URL (${res.status})`);
@@ -209,6 +224,9 @@ export function sniffVideo(buf: Buffer) {
 
 /** Photos go straight from the browser to storage, so they aren't limited by the server's request size. */
 export const IMAGE_MAX_BYTES = 20 * 1024 * 1024;
+export function imageLimit(folder: string) {
+  return folder === "gallery" || folder === "site" ? GALLERY_PHOTO_MAX_MB * 1024 * 1024 : IMAGE_MAX_BYTES;
+}
 export const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" };
 export const SCREENSHOT_MAX_BYTES = 5 * 1024 * 1024;
 export const VIDEO_MAX_BYTES = 200 * 1024 * 1024;

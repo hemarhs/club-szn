@@ -157,6 +157,17 @@ async function category() {
 const browser = await chromium.launch();
 const admin = await browser.newContext({ viewport: { width: 1360, height: 900 } });
 const customer = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const violations = new Set();
+for (const context of [admin, customer]) {
+  await context.exposeBinding("recordPolicyViolation", (_, directive) => violations.add(directive));
+  await context.addInitScript(() => {
+    if (window === window.top) {
+      document.addEventListener("securitypolicyviolation", (event) => {
+        window.recordPolicyViolation(event.effectiveDirective);
+      });
+    }
+  });
+}
 const ap = await admin.newPage();
 const cp = await customer.newPage();
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
@@ -169,6 +180,23 @@ try {
   // Clean slate for rate limits (local DB only) and payment settings off.
   await sql`delete from rate_limits`;
   await sql`update settings set value = value || '{"acceptingPayments": false}'::jsonb where key = 'payment'`;
+
+  await step("Page policies use fresh nonces and permit the scanner", async () => {
+    const seen = new Set();
+    for (const route of ["/", "/admin/login", "/"]) {
+      const response = await cp.goto(BASE + route);
+      const headers = response.headers();
+      const policy = headers["content-security-policy"] || headers["content-security-policy-report-only"];
+      const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
+      assert(nonce && !seen.has(nonce), "expected a fresh nonce");
+      seen.add(nonce);
+      assert(await cp.evaluate((value) => Array.from(document.scripts).some(s => s.nonce === value), nonce),
+        "framework scripts need the document nonce");
+      eq(headers["x-frame-options"], "DENY", "framing");
+      assert(headers["strict-transport-security"]?.includes("max-age=63072000"), "missing HSTS");
+      assert(headers["permissions-policy"]?.includes("camera=(self)"), "camera must remain enabled");
+    }
+  });
 
   await step("Guest routes send visitors to events and only staff have a sign-in page", async () => {
     for (const route of ["/login", "/auth/callback", "/account", "/account/tickets"]) {
@@ -202,6 +230,34 @@ try {
     }
   });
 
+  await step("Password recovery returns the same acknowledgement for either address", async () => {
+    const [template] = await sql`select subject from notification_templates where key = 'password_reset'`;
+    await sql`update notification_templates set subject = ${"Password\r\nreset"} where key = 'password_reset'`;
+    try {
+      const acknowledgements = [];
+      const timings = [];
+      for (const email of [`absent-${run}@test.local`, ADMIN_EMAIL]) {
+        await cp.goto(BASE + "/admin/forgot-password");
+        await cp.fill('input[name="email"]', email);
+        const started = Date.now();
+        await cp.getByRole("button", { name: "Send reset link" }).click();
+        const status = cp.getByText(/If that email belongs to an active admin/);
+        await status.waitFor();
+        timings.push(Date.now() - started);
+        acknowledgements.push(await status.innerText());
+      }
+      eq(acknowledgements[0], acknowledgements[1], "same reset response");
+      console.log("  Reset acknowledgement times in ms (unknown, active)", timings);
+      for (let i = 0; i < 80 && !mailbox(ADMIN_EMAIL).length; i++)
+        await cp.waitForTimeout(100);
+    } finally {
+      await sql`update notification_templates set subject = ${template.subject} where key = 'password_reset'`;
+    }
+    assert(mailbox(ADMIN_EMAIL).some(message => message.subject === "Password reset"),
+      "reset email reached the test mailbox with a single-line subject");
+    eq(mailbox(`absent-${run}@test.local`).length, 0, "no email for unknown address");
+  });
+
   await step("01 Admin routes are protected; wrong password is refused", async () => {
     const r = await fetch(`${BASE}/admin/bookings`, { redirect: "manual" });
     assert([302, 303, 307, 308].includes(r.status), `expected redirect, got ${r.status}`);
@@ -210,6 +266,20 @@ try {
     await login(ap, ADMIN_EMAIL, "definitely-wrong-password");
     await ap.getByText(/incorrect|invalid|wrong/i).first().waitFor({ timeout: 8000 });
     assert(ap.url().includes("/admin/login"), "should stay on login");
+  });
+
+  await step("Admin throttling is scoped to the email and address", async () => {
+    const hash = crypto.createHash("sha256").update(ADMIN_EMAIL.trim().toLowerCase()).digest("hex");
+    const [pair] = await sql`select key from rate_limits where key like ${"login-pair:%:" + hash}`;
+    assert(pair, "missing scoped limit");
+    await sql`update rate_limits set count = 8 where key = ${pair.key}`;
+    await login(ap, ADMIN_EMAIL, ADMIN_PASSWORD);
+    await ap.getByText(/too many sign-in attempts/i).first().waitFor({ timeout: 8000 });
+    const [user] = await sql`select locked_until, failed_attempts from admin_users where lower(email) = ${ADMIN_EMAIL.toLowerCase()}`;
+    assert(!user.locked_until && !user.failed_attempts, "account should remain unlocked");
+    const [global] = await sql`select count from rate_limits where key = ${"login-email:" + hash}`;
+    eq(global.count, 1, "blocked pair must not deplete global allowance");
+    await sql`update rate_limits set window_start = now() - interval '16 minutes' where key = ${pair.key}`;
   });
 
   await step("02 Admin signs in and sees the overview", async () => {
@@ -233,6 +303,16 @@ try {
         data: { folder: "site", contentType: "image/png", size: png.length },
       });
       assert([401, 403].includes(missing.status()), "anonymous uploads denied");
+      const signed = await admin.request.post(BASE + "/api/admin/uploads/sign", {
+        data: { folder: "site", contentType: "image/png", size: png.length },
+      });
+      const local = await signed.json();
+      assert(local.upload?.url.startsWith("/api/admin/uploads/local?"), "expected local upload");
+      const upload = () => admin.request.put(BASE + local.upload.url, { headers: local.upload.headers, data: png });
+      eq((await upload()).status(), 200, "first upload succeeds");
+      eq((await upload()).status(), 409, "stored object is write-once");
+      const confirmed = await admin.request.post(BASE + "/api/admin/uploads/confirm", { data: { path: local.path } });
+      eq(confirmed.status(), 200, "stored PNG confirmed");
       for (const id of ["community", "aboutWide"]) {
         const form = editor(id);
         await form.locator('input[type="file"]').setInputFiles({ name: "test.png", mimeType: "image/png", buffer: png });
@@ -302,6 +382,21 @@ try {
     eq(e.status, "published", "event status");
     const list = await (await fetch(`${BASE}/events`)).text();
     assert(list.includes(TITLE), "published event listed on /events");
+  });
+
+  await step("Event structured data preserves HTML-like text and stays in one JSON block", async () => {
+    const title = "Music </script> & <encore>";
+    try {
+      await sql`update events set title = ${title} where id = ${eventId}`;
+      await cp.goto(`${BASE}/events/${SLUG}`);
+      const data = cp.locator('script[type="application/ld+json"]');
+      eq(await data.count(), 1, "one event JSON block");
+      const text = await data.textContent();
+      assert(!/[<>&]/.test(text), "markup delimiters encoded");
+      eq(JSON.parse(text).name, title, "original title preserved");
+    } finally {
+      await sql`update events set title = ${TITLE} where id = ${eventId}`;
+    }
   });
 
   await step("Homepage Memories only promotes a selected past event, independently of featured events", async () => {
@@ -642,6 +737,25 @@ try {
 
   await step("20 Check-in: valid admits once, repeats and fakes are refused", async () => {
     await ap.goto(`${BASE}/admin/checkin/${eventId}`);
+    // Headless Chromium may have no camera device. Check browser policy
+    // independently, then exercise the scanner with actual synthetic frames.
+    await ap.bringToFront();
+    assert(await ap.evaluate(() => document.featurePolicy.allowsFeature("camera")), "camera blocked by policy");
+    await ap.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 320;
+        canvas.height = 240;
+        const stream = canvas.captureStream(10);
+        const timer = setInterval(() => {
+          if (!stream.active) clearInterval(timer);
+          else canvas.getContext("2d").fillRect(0, 0, 320, 240);
+        }, 100);
+        return stream;
+      };
+    });
+    await ap.getByRole("button", { name: "Start camera" }).click();
+    await ap.getByRole("button", { name: "Stop camera" }).click();
     const input = ap.getByPlaceholder("TKT-XXXX-XXXX");
     const check = async (code) => {
       await input.fill(code);
@@ -658,6 +772,8 @@ try {
     eq((await sql`select 1 from checkins where result = 'admitted'`).filter(Boolean).length >= 1, true, "admitted row");
     const [{ n }] = await sql`select count(*)::int n from checkins c join tickets t on t.id = c.ticket_id where t.code = ${ticketCodes[0]} and c.result = 'admitted'`;
     eq(n, 1, "admitted once");
+    const [limit] = await sql`select count from rate_limits where key like 'scan:%'`;
+    assert(limit?.count >= 3, "manual checks count toward the staff limit");
   });
 
   await step("21 Dashboard revenue equals verified payments only", async () => {
@@ -693,6 +809,17 @@ try {
     // Not assigned to the event: scanning is refused there.
     await sp.goto(`${BASE}/admin/checkin/${eventId}`);
     assert(sp.url().includes("/admin/denied") || (await sp.getByText(/not assigned|denied/i).count()) > 0, "unassigned event refused");
+    // An existing wrong-event record must not expose the other event's guest.
+    const [assigned] = await sql`select id from events where slug = 'diwali-szn'`;
+    const [staff] = await sql`select id from admin_users where email = ${email}`;
+    const [other] = await sql`select id, holder_name from tickets where code = ${ticketCodes[0]}`;
+    await sql`insert into admin_event_assignments(admin_id, event_id) values (${staff.id}, ${assigned.id})`;
+    await sql`insert into checkins(ticket_id, event_id, scanned_code, result, admin_id)
+      values (${other.id}, ${assigned.id}, ${ticketCodes[0]}, 'wrong_event', ${staff.id})`;
+    await sp.goto(`${BASE}/admin/checkin/${assigned.id}`);
+    await sp.getByText("Ticket for another event", { exact: true }).first().waitFor();
+    const feed = await sp.locator("main").innerText();
+    assert(!feed.includes(other.holder_name) && !feed.includes(ticketCodes[0]), "cross-event ticket details hidden");
     await ctx.close();
     await sql`update admin_users set status = 'disabled' where email = ${email}`;
   });
@@ -703,16 +830,34 @@ try {
     const reel = `https://www.instagram.com/reel/E2E${run.toUpperCase()}/`;
     await ap.goto(`${BASE}/admin/gallery/${ev.id}`);
     await ap.fill('input[name="url"]', reel);
-    await ap.getByRole("button", { name: "Add", exact: true }).click();
-    await ap.waitForTimeout(1200);
+    const galleryAction = async (name) => {
+      const saved = ap.waitForResponse(r => r.request().method() === "POST" && r.url() === ap.url());
+      await ap.getByRole("button", { name, exact: true }).first().click();
+      await (await saved).finished();
+    };
+    await galleryAction("Add");
     const [m] = await sql`select id, status from event_media where url = ${reel}`;
     eq(m?.status, "draft", "media status");
     assert(!(await (await fetch(`${BASE}/memories/diwali-szn`)).text()).includes(reel), "draft hidden");
     await ap.reload();
-    await ap.getByRole("button", { name: "Publish", exact: true }).first().click();
-    await ap.waitForTimeout(1200);
+    await galleryAction("Publish");
     eq((await sql`select status from event_media where id = ${m.id}`)[0].status, "published", "published");
     assert((await (await fetch(`${BASE}/memories/diwali-szn`)).text()).includes(reel), "published reel visible");
+    // Exercise the actual lazy loader without contacting Instagram.
+    await cp.route("https://www.instagram.com/embed.js", route => route.fulfill({
+      contentType: "application/javascript",
+      body: `window.instgrm = { Embeds: { process() {
+        const frame = document.createElement("iframe");
+        frame.src = "https://www.instagram.com/reel/example/embed/";
+        document.querySelector(".instagram-media").replaceWith(frame);
+      } } };`,
+    }));
+    await cp.route("https://www.instagram.com/reel/example/embed/", route => route.fulfill({
+      contentType: "text/html", body: "<p>Embedded reel</p>",
+    }));
+    await cp.goto(BASE + "/memories/diwali-szn");
+    await cp.locator("#reels").scrollIntoViewIfNeeded();
+    await cp.frameLocator('iframe[src*="instagram.com"]').first().getByText("Embedded reel").waitFor({ timeout: 9000 });
     await sql`update event_media set status = 'archived' where id = ${m.id}`; // remove the test item again
   });
 
@@ -784,6 +929,10 @@ try {
       await cp.getByText(label, { exact: true }).waitFor();
       await cp.getByText(payment.id, { exact: true }).waitFor();
     }
+  });
+
+  await step("Admin and guest workflows have no CSP violations", async () => {
+    assert(!violations.size, "CSP directives reported: " + [...violations].join(", "));
   });
 } finally {
   // Leave the test event archived so it never shows on the public site.
