@@ -1,11 +1,11 @@
 import "server-only";
 import { headers } from "next/headers";
+import { clientIp } from "./client-ip";
 import { db } from "./db";
 
 export async function requestMeta() {
   const h = await headers();
-  const fwd = h.get("x-forwarded-for");
-  const ip = (fwd ? fwd.split(",")[0] : h.get("x-real-ip"))?.trim() || "unknown";
+  const ip = clientIp(h, process.env.VERCEL === "1", process.env.TRUST_REAL_IP === "1");
   return { ip, userAgent: (h.get("user-agent") || "").slice(0, 300) };
 }
 

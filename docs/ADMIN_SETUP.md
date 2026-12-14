@@ -288,3 +288,10 @@ After changing a variable in Vercel, redeploy.
 - **Email** uses the sending quota of the configured Gmail account.
 - **Video uploads go straight to Supabase Storage.** The type is restricted when the upload URL is created, but the file contents aren't inspected server-side the way images are.
 - **Old Diwali photos aren't imported.** Photos under `public/assets/events/diwali-szn/images/` aren't added to the gallery automatically. Add them from the admin so nothing fake appears.
+
+### Rate limits and hosting
+
+On Vercel keep system environment variables enabled so the app sees `VERCEL=1`.
+Other hosts share a single "unknown" IP bucket unless `TRUST_REAL_IP=1`.
+Only enable that option behind a proxy that overwrites X-Real-IP with one
+client address and blocks direct access to the origin.
