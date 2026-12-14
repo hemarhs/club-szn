@@ -2,6 +2,7 @@ import "server-only";
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import { signingKey } from "./crypto";
 import { NotConfiguredError } from "./db";
 
 /**
@@ -151,12 +152,8 @@ export async function removeObjects(bucket: Bucket, objectPaths: string[]) {
 
 /* ---------- Direct browser uploads (large files such as video) ---------- */
 
-function localUploadSecret() {
-  return process.env.TICKET_SIGNING_SECRET || "dev-only-upload-secret";
-}
-
 export function signLocalUpload(objectPath: string, expires: number) {
-  return crypto.createHmac("sha256", localUploadSecret()).update(`${objectPath}:${expires}`).digest("base64url");
+  return crypto.createHmac("sha256", signingKey("local-upload")).update(`${objectPath}:${expires}`).digest("base64url");
 }
 
 /**

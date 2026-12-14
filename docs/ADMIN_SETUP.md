@@ -295,3 +295,16 @@ On Vercel keep system environment variables enabled so the app sees `VERCEL=1`.
 Other hosts share a single "unknown" IP bucket unless `TRUST_REAL_IP=1`.
 Only enable that option behind a proxy that overwrites X-Real-IP with one
 client address and blocks direct access to the origin.
+
+### Signing key rollout
+
+Keep the existing TICKET_SIGNING_SECRET unchanged on every instance. New
+bookings, tickets, receipts, checkout codes and local uploads use separate HKDF
+keys. Old ticket and receipt QRs still verify. Rebuilding a booking link checks
+its stored hash so resends retain the original URL. Outstanding email codes
+and local uploads from before rollout may require a resend or retry.
+The master secret still controls every purpose. Changing it requires a planned
+migration of existing links and tickets.
+
+Run `node --test scripts/client-ip.test.mjs scripts/signing.test.mjs` on Node 24
+to check host selection and compatibility with previously issued links.
