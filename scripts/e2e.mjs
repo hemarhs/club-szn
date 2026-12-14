@@ -304,6 +304,21 @@ try {
     assert(list.includes(TITLE), "published event listed on /events");
   });
 
+  await step("Event structured data preserves HTML-like text and stays in one JSON block", async () => {
+    const title = "Music </script> & <encore>";
+    try {
+      await sql`update events set title = ${title} where id = ${eventId}`;
+      await cp.goto(`${BASE}/events/${SLUG}`);
+      const data = cp.locator('script[type="application/ld+json"]');
+      eq(await data.count(), 1, "one event JSON block");
+      const text = await data.textContent();
+      assert(!/[<>&]/.test(text), "markup delimiters encoded");
+      eq(JSON.parse(text).name, title, "original title preserved");
+    } finally {
+      await sql`update events set title = ${TITLE} where id = ${eventId}`;
+    }
+  });
+
   await step("Homepage Memories only promotes a selected past event, independently of featured events", async () => {
     const slug = `past-${run}`;
     const [past] = await sql`
