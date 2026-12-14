@@ -157,6 +157,17 @@ async function category() {
 const browser = await chromium.launch();
 const admin = await browser.newContext({ viewport: { width: 1360, height: 900 } });
 const customer = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const violations = new Set();
+for (const context of [admin, customer]) {
+  await context.exposeBinding("recordPolicyViolation", (_, directive) => violations.add(directive));
+  await context.addInitScript(() => {
+    if (window === window.top) {
+      document.addEventListener("securitypolicyviolation", (event) => {
+        window.recordPolicyViolation(event.effectiveDirective);
+      });
+    }
+  });
+}
 const ap = await admin.newPage();
 const cp = await customer.newPage();
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
@@ -169,6 +180,23 @@ try {
   // Clean slate for rate limits (local DB only) and payment settings off.
   await sql`delete from rate_limits`;
   await sql`update settings set value = value || '{"acceptingPayments": false}'::jsonb where key = 'payment'`;
+
+  await step("Page policies use fresh nonces and permit the scanner", async () => {
+    const seen = new Set();
+    for (const route of ["/", "/admin/login", "/"]) {
+      const response = await cp.goto(BASE + route);
+      const headers = response.headers();
+      const policy = headers["content-security-policy"] || headers["content-security-policy-report-only"];
+      const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
+      assert(nonce && !seen.has(nonce), "expected a fresh nonce");
+      seen.add(nonce);
+      assert(await cp.evaluate((value) => Array.from(document.scripts).some(s => s.nonce === value), nonce),
+        "framework scripts need the document nonce");
+      eq(headers["x-frame-options"], "DENY", "framing");
+      assert(headers["strict-transport-security"]?.includes("max-age=63072000"), "missing HSTS");
+      assert(headers["permissions-policy"]?.includes("camera=(self)"), "camera must remain enabled");
+    }
+  });
 
   await step("Guest routes send visitors to events and only staff have a sign-in page", async () => {
     for (const route of ["/login", "/auth/callback", "/account", "/account/tickets"]) {
@@ -671,6 +699,25 @@ try {
 
   await step("20 Check-in: valid admits once, repeats and fakes are refused", async () => {
     await ap.goto(`${BASE}/admin/checkin/${eventId}`);
+    // Headless Chromium may have no camera device. Check browser policy
+    // independently, then exercise the scanner with actual synthetic frames.
+    await ap.bringToFront();
+    assert(await ap.evaluate(() => document.featurePolicy.allowsFeature("camera")), "camera blocked by policy");
+    await ap.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 320;
+        canvas.height = 240;
+        const stream = canvas.captureStream(10);
+        const timer = setInterval(() => {
+          if (!stream.active) clearInterval(timer);
+          else canvas.getContext("2d").fillRect(0, 0, 320, 240);
+        }, 100);
+        return stream;
+      };
+    });
+    await ap.getByRole("button", { name: "Start camera" }).click();
+    await ap.getByRole("button", { name: "Stop camera" }).click();
     const input = ap.getByPlaceholder("TKT-XXXX-XXXX");
     const check = async (code) => {
       await input.fill(code);
@@ -732,16 +779,34 @@ try {
     const reel = `https://www.instagram.com/reel/E2E${run.toUpperCase()}/`;
     await ap.goto(`${BASE}/admin/gallery/${ev.id}`);
     await ap.fill('input[name="url"]', reel);
-    await ap.getByRole("button", { name: "Add", exact: true }).click();
-    await ap.waitForTimeout(1200);
+    const galleryAction = async (name) => {
+      const saved = ap.waitForResponse(r => r.request().method() === "POST" && r.url() === ap.url());
+      await ap.getByRole("button", { name, exact: true }).first().click();
+      await (await saved).finished();
+    };
+    await galleryAction("Add");
     const [m] = await sql`select id, status from event_media where url = ${reel}`;
     eq(m?.status, "draft", "media status");
     assert(!(await (await fetch(`${BASE}/memories/diwali-szn`)).text()).includes(reel), "draft hidden");
     await ap.reload();
-    await ap.getByRole("button", { name: "Publish", exact: true }).first().click();
-    await ap.waitForTimeout(1200);
+    await galleryAction("Publish");
     eq((await sql`select status from event_media where id = ${m.id}`)[0].status, "published", "published");
     assert((await (await fetch(`${BASE}/memories/diwali-szn`)).text()).includes(reel), "published reel visible");
+    // Exercise the actual lazy loader without contacting Instagram.
+    await cp.route("https://www.instagram.com/embed.js", route => route.fulfill({
+      contentType: "application/javascript",
+      body: `window.instgrm = { Embeds: { process() {
+        const frame = document.createElement("iframe");
+        frame.src = "https://www.instagram.com/reel/example/embed/";
+        document.querySelector(".instagram-media").replaceWith(frame);
+      } } };`,
+    }));
+    await cp.route("https://www.instagram.com/reel/example/embed/", route => route.fulfill({
+      contentType: "text/html", body: "<p>Embedded reel</p>",
+    }));
+    await cp.goto(BASE + "/memories/diwali-szn");
+    await cp.locator("#reels").scrollIntoViewIfNeeded();
+    await cp.frameLocator('iframe[src*="instagram.com"]').first().getByText("Embedded reel").waitFor({ timeout: 9000 });
     await sql`update event_media set status = 'archived' where id = ${m.id}`; // remove the test item again
   });
 
@@ -813,6 +878,10 @@ try {
       await cp.getByText(label, { exact: true }).waitFor();
       await cp.getByText(payment.id, { exact: true }).waitFor();
     }
+  });
+
+  await step("Admin and guest workflows have no CSP violations", async () => {
+    assert(!violations.size, "CSP directives reported: " + [...violations].join(", "));
   });
 } finally {
   // Leave the test event archived so it never shows on the public site.

@@ -308,3 +308,19 @@ migration of existing links and tickets.
 
 Run `node --test scripts/client-ip.test.mjs scripts/signing.test.mjs` on Node 24
 to check host selection and compatibility with previously issued links.
+
+### Content Security Policy rollout
+
+The default is report-only. Inspect browser console violations on a Vercel
+preview, including public pages, checkout, receipt and ticket links, admin
+login and recovery, gallery, upload and check-in. Confirm images, an actual
+Instagram reel, the phone camera and a signed Supabase upload work.
+The policy uses the HTTPS origins of SUPABASE_URL and NEXT_PUBLIC_CONTACT_ENDPOINT.
+For additional external media, set CSP_MEDIA_ORIGINS to a comma-separated
+list of trusted HTTPS origins. Only include hosts you use.
+
+Set `CSP_MODE=enforce` on the preview and redeploy. Repeat the checks before
+enabling enforcement in production. To return to reporting, remove the setting
+and redeploy. Keep HTML dynamic so framework scripts and the response policy
+share the same per-request nonce. HSTS covers subdomains, so serve them all
+over HTTPS before using a custom domain.
