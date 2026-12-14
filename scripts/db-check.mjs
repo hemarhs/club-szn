@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Checks DATABASE_URL and explains what's wrong:  npm run db:check
 import postgres from "postgres";
+import { databaseTls } from "../src/server/database-tls.mjs";
 import { loadEnv } from "./env.mjs";
 
 loadEnv();
@@ -23,8 +24,7 @@ if (url.includes("[YOUR-PASSWORD]")) console.warn("✗ The URL still contains [Y
 if (/^db\..*\.supabase\.co$/.test(host)) console.warn("! This is the DIRECT connection host. Vercel can't reach it (IPv6 only). Use the Transaction pooler URL (…pooler.supabase.com:6543).");
 else if (/pooler\.supabase\.com$/.test(host) && port !== "6543") console.warn("! This is the pooler host but not port 6543. Use the Transaction pooler (port 6543).");
 
-const local = /^(localhost|127\.0\.0\.1)$/.test(host);
-const sql = postgres(url, { prepare: false, connect_timeout: 10, ssl: local ? false : "require", max: 4, onnotice: () => {} });
+const sql = postgres(url, { prepare: false, connect_timeout: 10, ssl: databaseTls(url), max: 4, onnotice: () => {} });
 try {
   const t = Date.now();
   await sql`select 1`;

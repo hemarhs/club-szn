@@ -8,6 +8,7 @@
 import crypto from "node:crypto";
 import readline from "node:readline";
 import postgres from "postgres";
+import { databaseTls } from "../src/server/database-tls.mjs";
 import { loadEnv } from "./env.mjs";
 
 loadEnv();
@@ -65,7 +66,7 @@ if (password.length < 10) {
   console.error("Password must be at least 10 characters.");
   process.exit(1);
 }
-const sql = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} });
+const sql = postgres(process.env.DATABASE_URL, { ssl: databaseTls(process.env.DATABASE_URL), prepare: false, max: 1, onnotice: () => {} });
 try {
   const hash = hashPassword(password);
   const [row] = await sql`
