@@ -755,6 +755,8 @@ try {
     eq((await sql`select 1 from checkins where result = 'admitted'`).filter(Boolean).length >= 1, true, "admitted row");
     const [{ n }] = await sql`select count(*)::int n from checkins c join tickets t on t.id = c.ticket_id where t.code = ${ticketCodes[0]} and c.result = 'admitted'`;
     eq(n, 1, "admitted once");
+    const [limit] = await sql`select count from rate_limits where key like 'scan:%'`;
+    assert(limit?.count >= 3, "manual checks count toward the staff limit");
   });
 
   await step("21 Dashboard revenue equals verified payments only", async () => {

@@ -10,7 +10,7 @@ type Result = {
   message: string;
   ticket?: { code: string; holder: string; category: string; admits: number; event: string; bookingCode: string; checkedInAt: string | null; checkedInBy: string | null };
 };
-type Scan = (eventId: string, code: string) => Promise<{ ok: true; data: Result } | { ok: false; error: string }>;
+type Scan = (eventId: string, code: string, manual: boolean) => Promise<{ ok: true; data: Result } | { ok: false; error: string }>;
 
 const HEAD: Record<Result["result"], string> = {
   admitted: "Admit",
@@ -62,7 +62,7 @@ export function Scanner({ eventId, scan }: { eventId: string; scan: Scan }) {
       setPending(true);
       setError(null);
       try {
-        const res = await scan(eventId, code);
+        const res = await scan(eventId, code, manual);
         if (res.ok) {
           setResult(res.data);
           navigator.vibrate?.(res.data.result === "admitted" ? 80 : [60, 60, 160]);
