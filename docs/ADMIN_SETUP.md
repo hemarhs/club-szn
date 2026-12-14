@@ -64,6 +64,32 @@ Don't change `TICKET_SIGNING_SECRET` after launch. Changing it invalidates issue
 
    The script asks for a password (at least 10 characters, with letters and a number). To add more admins later, use **Admin → Settings → Admins**.
 
+### Verified database connections and SSL rollout
+
+The website, migrations, admin creation and database checks share
+`src/server/database-tls.mjs`. For standard Supabase pooler and direct database
+hosts, this module includes the public Supabase Root 2021 CA and requests
+certificate and hostname verification. The public certificate expires on
+26 April 2031. Replace it and update the fingerprint test before expiry or
+when Supabase rotates its CA. No file from a developer's computer is needed
+on Vercel. Remote databases on other hosts use Node's normal trust store.
+Local PostgreSQL on a loopback address can still run without TLS.
+
+1. Run `node --test scripts/database-tls.test.mjs` and check connectivity with
+   `npm run db:check`. Avoid sharing diagnostic output containing connection details.
+2. Use a protected preview with its own test database to check staff sign-in,
+   guest checkout and the booking page. Deploy the reviewed revision to production.
+   Confirm the active deployment's commit and verify staff sign-in and event data
+   before changing database settings. Check that other database clients also use TLS.
+3. Schedule a quiet period outside ticket sales and check-in. In Supabase under
+   **Database → Settings → SSL configuration**, turn on **Enforce SSL on incoming
+   connections** and save. [Supabase's SSL enforcement guide](https://supabase.com/docs/guides/platform/ssl-enforcement)
+   explains why changing the switch disconnects shared pooler sessions.
+4. Check a fresh admin sign-in and event data again after reconnection. If a
+   certificate check fails, confirm the project hostname and CA against Database
+   Settings. Keep verification enabled and correct the affected client. Leave
+   network restrictions and pool size unchanged for this rollout.
+
 ### Guest checkout and Gmail
 
 Staff sign in at `/admin/login`. Guests select **Buy tickets** on an event, enter their name, phone, email and Instagram username, and verify the email with a six-digit code. The code expires after ten minutes. Verification starts the reservation. Staff confirm the full UPI payment before the website displays each ticket ID and signed QR and emails them to that booking’s verified address.

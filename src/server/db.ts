@@ -1,4 +1,5 @@
 import "server-only";
+import { databaseTls } from "./database-tls.mjs";
 import { databaseConfigured } from "./production-config";
 import postgres, { type Sql, type ISql, type TransactionSql } from "postgres";
 
@@ -51,7 +52,6 @@ export function db(): Sql {
   }
   globalThis.__szn_sql_used = now;
   if (!globalThis.__szn_sql) {
-    const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
     globalThis.__szn_sql = postgres(url, {
       max: Number(process.env.DATABASE_POOL_MAX || 6),
       // One query at a time per connection. postgres.js otherwise pipelines extra queries onto
@@ -66,7 +66,7 @@ export function db(): Sql {
       cancel_timeout: 5,
       keep_alive: 30,
       prepare: false,
-      ssl: local ? false : "require",
+      ssl: databaseTls(url),
       onnotice: () => {},
     });
   }

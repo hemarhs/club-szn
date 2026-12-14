@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import postgres from "postgres";
+import { databaseTls } from "../src/server/database-tls.mjs";
 import { loadEnv } from "./env.mjs";
 
 loadEnv();
@@ -12,7 +13,7 @@ if (!url) {
   console.error("DATABASE_URL is not set. Add it to .env.local first.");
   process.exit(1);
 }
-const sql = postgres(url, { max: 1, onnotice: () => {} });
+const sql = postgres(url, { ssl: databaseTls(url), prepare: false, max: 1, onnotice: () => {} });
 const dir = path.join(process.cwd(), "db", "migrations");
 
 try {
