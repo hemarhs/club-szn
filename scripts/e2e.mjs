@@ -231,23 +231,30 @@ try {
   });
 
   await step("Password recovery returns the same acknowledgement for either address", async () => {
-    const acknowledgements = [];
-    const timings = [];
-    for (const email of [`absent-${run}@test.local`, ADMIN_EMAIL]) {
-      await cp.goto(BASE + "/admin/forgot-password");
-      await cp.fill('input[name="email"]', email);
-      const started = Date.now();
-      await cp.getByRole("button", { name: "Send reset link" }).click();
-      const status = cp.getByText(/If that email belongs to an active admin/);
-      await status.waitFor();
-      timings.push(Date.now() - started);
-      acknowledgements.push(await status.innerText());
+    const [template] = await sql`select subject from notification_templates where key = 'password_reset'`;
+    await sql`update notification_templates set subject = ${"Password\r\nreset"} where key = 'password_reset'`;
+    try {
+      const acknowledgements = [];
+      const timings = [];
+      for (const email of [`absent-${run}@test.local`, ADMIN_EMAIL]) {
+        await cp.goto(BASE + "/admin/forgot-password");
+        await cp.fill('input[name="email"]', email);
+        const started = Date.now();
+        await cp.getByRole("button", { name: "Send reset link" }).click();
+        const status = cp.getByText(/If that email belongs to an active admin/);
+        await status.waitFor();
+        timings.push(Date.now() - started);
+        acknowledgements.push(await status.innerText());
+      }
+      eq(acknowledgements[0], acknowledgements[1], "same reset response");
+      console.log("  Reset acknowledgement times in ms (unknown, active)", timings);
+      for (let i = 0; i < 80 && !mailbox(ADMIN_EMAIL).length; i++)
+        await cp.waitForTimeout(100);
+    } finally {
+      await sql`update notification_templates set subject = ${template.subject} where key = 'password_reset'`;
     }
-    eq(acknowledgements[0], acknowledgements[1], "same reset response");
-    console.log("  Reset acknowledgement times in ms (unknown, active)", timings);
-    for (let i = 0; i < 80 && !mailbox(ADMIN_EMAIL).length; i++)
-      await cp.waitForTimeout(100);
-    assert(mailbox(ADMIN_EMAIL).length > 0, "reset email reached the test mailbox");
+    assert(mailbox(ADMIN_EMAIL).some(message => message.subject === "Password reset"),
+      "reset email reached the test mailbox with a single-line subject");
     eq(mailbox(`absent-${run}@test.local`).length, 0, "no email for unknown address");
   });
 

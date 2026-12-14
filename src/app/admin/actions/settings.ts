@@ -245,7 +245,7 @@ export async function saveTemplateAction(fd: FormData): Promise<ActionResult<nul
     const v = z
       .object({
         key: z.string().regex(/^[a-z_]+$/),
-        subject: z.string().trim().min(3).max(200),
+        subject: z.string().trim().min(3).max(200).transform((s) => s.replace(/[\r\n]+/g, " ")),
         body: z.string().trim().min(10).max(5000),
         enabled: checkbox,
       })
