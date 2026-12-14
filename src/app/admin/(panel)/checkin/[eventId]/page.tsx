@@ -30,8 +30,9 @@ export default async function CheckinEvent({ params }: { params: Promise<{ event
   const [stats, recent] = await Promise.all([
     checkinStats(eventId),
     sql<{ id: number; scanned_code: string; result: string; created_at: Date; by: string | null; holder: string | null }[]>`
-      select c.id, c.scanned_code, c.result, c.created_at, a.name as by, t.holder_name as holder
-        from checkins c left join admin_users a on a.id = c.admin_id left join tickets t on t.id = c.ticket_id
+      select c.id, case when c.result = 'wrong_event' then 'Ticket for another event' else c.scanned_code end as scanned_code,
+             c.result, c.created_at, a.name as by, t.holder_name as holder
+        from checkins c left join admin_users a on a.id = c.admin_id left join tickets t on t.id = c.ticket_id and t.event_id = c.event_id
        where c.event_id = ${eventId} order by c.created_at desc limit 12`,
   ]);
 

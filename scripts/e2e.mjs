@@ -809,6 +809,17 @@ try {
     // Not assigned to the event: scanning is refused there.
     await sp.goto(`${BASE}/admin/checkin/${eventId}`);
     assert(sp.url().includes("/admin/denied") || (await sp.getByText(/not assigned|denied/i).count()) > 0, "unassigned event refused");
+    // An existing wrong-event record must not expose the other event's guest.
+    const [assigned] = await sql`select id from events where slug = 'diwali-szn'`;
+    const [staff] = await sql`select id from admin_users where email = ${email}`;
+    const [other] = await sql`select id, holder_name from tickets where code = ${ticketCodes[0]}`;
+    await sql`insert into admin_event_assignments(admin_id, event_id) values (${staff.id}, ${assigned.id})`;
+    await sql`insert into checkins(ticket_id, event_id, scanned_code, result, admin_id)
+      values (${other.id}, ${assigned.id}, ${ticketCodes[0]}, 'wrong_event', ${staff.id})`;
+    await sp.goto(`${BASE}/admin/checkin/${assigned.id}`);
+    await sp.getByText("Ticket for another event", { exact: true }).first().waitFor();
+    const feed = await sp.locator("main").innerText();
+    assert(!feed.includes(other.holder_name) && !feed.includes(ticketCodes[0]), "cross-event ticket details hidden");
     await ctx.close();
     await sql`update admin_users set status = 'disabled' where email = ${email}`;
   });
