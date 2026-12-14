@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { submitPayment } from "@/server/bookings";
 import { toResult } from "@/server/errors";
 import { SCREENSHOT_MAX_BYTES, newObjectPath, putObject, removeObjects, sniffImage } from "@/server/storage";
-import { isDbConfigured } from "@/server/db";
+import { boundedBody, BodyTooLarge } from "@/server/bounded-body";
+import { requestMeta, rateLimit } from "@/server/request";
+import { safeEqual, sha256 } from "@/server/crypto";
+import { db, isDbConfigured } from "@/server/db";
 
 /**
  * Customer submits the numeric UTR, payer name and, optionally, a
@@ -12,14 +15,21 @@ import { isDbConfigured } from "@/server/db";
 export async function POST(req: Request, { params }: { params: Promise<{ code: string }> }) {
   if (!isDbConfigured()) return NextResponse.json({ ok: false, error: "Bookings are not available." }, { status: 503 });
   const { code } = await params;
-  const len = Number(req.headers.get("content-length") || 0);
-  if (len > SCREENSHOT_MAX_BYTES + 64 * 1024) {
-    return NextResponse.json({ ok: false, error: "The screenshot must be smaller than 5 MB." }, { status: 413 });
+  try {
+    const { ip } = await requestMeta();
+    if (!(await rateLimit(`utr:${ip}`, 10, 600)).allowed) {
+      return NextResponse.json({ ok: false, error: "Too many attempts. Please wait a few minutes and try again.", code: "rate-limited" }, { status: 429 });
+    }
+  } catch (e) {
+    return NextResponse.json(toResult(e), { status: 503 });
   }
   let form: FormData;
   try {
-    form = await req.formData();
-  } catch {
+    form = await boundedBody(req, SCREENSHOT_MAX_BYTES + 64 * 1024).formData();
+  } catch (e) {
+    if (e instanceof BodyTooLarge) {
+      return NextResponse.json({ ok: false, error: "The screenshot must be smaller than 5 MB." }, { status: 413 });
+    }
     return NextResponse.json({ ok: false, error: "Invalid submission." }, { status: 400 });
   }
   const token = String(form.get("k") ?? "");
@@ -35,6 +45,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ code: s
     if (file instanceof File && file.size > 0) {
       if (file.size > SCREENSHOT_MAX_BYTES) {
         return NextResponse.json({ ok: false, error: "The screenshot must be smaller than 5 MB." }, { status: 413 });
+      }
+      // Check ownership before writing a file. submitPayment checks again under lock.
+      const [booking] = await db()<{ access_hash: string }[]>`select access_hash from bookings where code = ${code}`;
+      if (!booking || !safeEqual(booking.access_hash, sha256(token))) {
+        return NextResponse.json({ ok: false, error: "Booking not found.", code: "not-found" }, { status: 404 });
       }
       const buf = Buffer.from(await file.arrayBuffer());
       const kind = sniffImage(buf);

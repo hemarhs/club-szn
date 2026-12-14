@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { boundedBody, BodyTooLarge } from "@/server/bounded-body";
 import { authorize } from "@/server/auth";
 import { toResult } from "@/server/errors";
 import { IMAGE_MAX_BYTES, newObjectPath, publicUrl, putObject, sniffImage } from "@/server/storage";
@@ -10,7 +11,8 @@ const SERVER_MAX_BYTES = 4 * 1024 * 1024;
 /** Admin image upload through the server. Images only, type checked from file bytes. */
 export async function POST(req: Request) {
   try {
-    const form = await req.formData();
+    await authorize();
+    const form = await boundedBody(req, SERVER_MAX_BYTES + 64 * 1024).formData();
     const folder = String(form.get("folder") ?? "");
     const perm = FOLDERS[folder];
     if (!perm) return NextResponse.json({ ok: false, error: "Unknown upload type." }, { status: 400 });
@@ -25,6 +27,7 @@ export async function POST(req: Request) {
     await putObject("public", path, buf, kind.type);
     return NextResponse.json({ ok: true, path, url: publicUrl(path) });
   } catch (e) {
+    if (e instanceof BodyTooLarge) return NextResponse.json({ ok: false, error: "Upload too large." }, { status: 413 });
     const r = toResult(e);
     return NextResponse.json(r, { status: !r.ok && (r.code === "forbidden" || r.code === "unauthenticated") ? 403 : 400 });
   }

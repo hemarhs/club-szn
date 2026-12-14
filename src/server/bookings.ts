@@ -318,9 +318,6 @@ export async function submitPayment(args: {
   const utr = utrSchema.parse(args.utr);
   const payerName = payerNameSchema.parse(args.payerName);
   const { ip } = await requestMeta();
-  if (!(await rateLimit(`utr:${ip}`, 10, 600)).allowed) {
-    throw new UserError("Too many attempts. Please wait a few minutes and try again.", "rate-limited");
-  }
   const sql = db();
   await expireStaleHolds(sql);
 
