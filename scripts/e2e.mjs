@@ -303,6 +303,16 @@ try {
         data: { folder: "site", contentType: "image/png", size: png.length },
       });
       assert([401, 403].includes(missing.status()), "anonymous uploads denied");
+      const signed = await admin.request.post(BASE + "/api/admin/uploads/sign", {
+        data: { folder: "site", contentType: "image/png", size: png.length },
+      });
+      const local = await signed.json();
+      assert(local.upload?.url.startsWith("/api/admin/uploads/local?"), "expected local upload");
+      const upload = () => admin.request.put(BASE + local.upload.url, { headers: local.upload.headers, data: png });
+      eq((await upload()).status(), 200, "first upload succeeds");
+      eq((await upload()).status(), 409, "stored object is write-once");
+      const confirmed = await admin.request.post(BASE + "/api/admin/uploads/confirm", { data: { path: local.path } });
+      eq(confirmed.status(), 200, "stored PNG confirmed");
       for (const id of ["community", "aboutWide"]) {
         const form = editor(id);
         await form.locator('input[type="file"]').setInputFiles({ name: "test.png", mimeType: "image/png", buffer: png });

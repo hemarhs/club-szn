@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/server/auth";
 import { toResult } from "@/server/errors";
-import { isSafeObjectPath, readObjectHead, removeObjects, sniffImage, sniffVideo } from "@/server/storage";
+import { imageLimit, VIDEO_MAX_BYTES, isSafeObjectPath, readObjectHead, removeObjects, sniffImage, sniffVideo } from "@/server/storage";
 import { UPLOAD_FOLDERS } from "../folders";
 
 /**
@@ -19,11 +19,19 @@ export async function POST(req: Request) {
     await authorize(perm);
 
     const head = await readObjectHead("public", path, 64);
-    if (!head?.length) return NextResponse.json({ ok: false, error: "The upload didn't arrive. Please try again." }, { status: 404 });
+    if (!head) return NextResponse.json({ ok: false, error: "The upload didn't arrive. Please try again." }, { status: 404 });
     const isVideoPath = /\.(mp4|webm|mov)$/.test(path);
-    const ok = isVideoPath ? folder === "gallery" && sniffVideo(head) : Boolean(sniffImage(head));
+    const sizeLimit = isVideoPath ? VIDEO_MAX_BYTES : imageLimit(folder);
+    if (head.size > sizeLimit) {
+      await removeObjects("public", [path]);
+      return NextResponse.json({ ok: false, error: "The stored file exceeds the upload limit." }, { status: 413 });
+    }
+    const image = sniffImage(head.bytes);
+    const ok = isVideoPath
+      ? folder === "gallery" && !image && sniffVideo(head.bytes)
+      : image && path.endsWith("." + image.ext);
     if (!ok) {
-      await removeObjects("public", [path]).catch(() => {});
+      await removeObjects("public", [path]);
       return NextResponse.json(
         { ok: false, error: isVideoPath ? "That file isn't a valid MP4, WebM or MOV video." : "That file isn't a valid JPG, PNG, WebP or AVIF image." },
         { status: 415 },

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db, jsonb } from "@/server/db";
 import { SITE_SLOTS, type SiteImage } from "@/lib/siteImages";
-import { isSafeObjectPath, readObjectHead, sniffImage } from "@/server/storage";
+import { imageLimit, isSafeObjectPath, readObjectHead, sniffImage } from "@/server/storage";
 import { validLogo } from "@/server/siteImages";
 import { authorize } from "@/server/auth";
 import { audit } from "@/server/audit";
@@ -101,7 +101,7 @@ export async function saveSiteImageAction(fd: FormData): Promise<ActionResult<nu
       const position = z.coerce.number().int().min(0).max(100);
       const fields = z.object({ x: position, y: position, alt: z.string().trim().max(160) }).parse(formObject(fd));
       const head = await readObjectHead("public", path);
-      const type = head && sniffImage(head);
+      const type = head && head.size <= imageLimit("site") && sniffImage(head.bytes);
       if (!type || !path.endsWith(`.${type.ext}`)) throw new UserError("Upload a valid site photo before saving.");
       image = { path, ...fields };
     }

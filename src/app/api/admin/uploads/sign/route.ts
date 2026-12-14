@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import { GALLERY_PHOTO_MAX_MB } from "@/lib/gallery";
 import { authorize } from "@/server/auth";
 import { toResult } from "@/server/errors";
-import { IMAGE_MAX_BYTES, IMAGE_TYPES, VIDEO_MAX_BYTES, VIDEO_TYPES, createDirectUpload, newObjectPath, publicUrl } from "@/server/storage";
+import { imageLimit, IMAGE_TYPES, VIDEO_MAX_BYTES, VIDEO_TYPES, createDirectUpload, newObjectPath, publicUrl } from "@/server/storage";
 import { UPLOAD_FOLDERS } from "../folders";
 
 /**
@@ -28,7 +27,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: msg }, { status: 415 });
     }
     if (!Number.isSafeInteger(size) || size <= 0) return NextResponse.json({ ok: false, error: "The file is empty or has an invalid size." }, { status: 400 });
-    const imageMaxBytes = folder === "gallery" || folder === "site" ? GALLERY_PHOTO_MAX_MB * 1024 * 1024 : IMAGE_MAX_BYTES;
+    const imageMaxBytes = imageLimit(folder);
     if (imageExt && size > imageMaxBytes) {
       return NextResponse.json({ ok: false, error: `Photos must be ${imageMaxBytes / (1024 * 1024)} MB or smaller.` }, { status: 413 });
     }
