@@ -60,7 +60,7 @@ export async function markRefundedAction(fd: FormData): Promise<ActionResult<nul
 export async function addNoteAction(fd: FormData): Promise<ActionResult<null>> {
   return run(async () => {
     const type = z.enum(["booking", "customer", "payment", "waitlist"]).parse(fd.get("entity_type"));
-    const perm = type === "customer" ? "customers.manage" : type === "payment" ? "payments.view" : type === "waitlist" ? "waitlist.manage" : "bookings.manage";
+    const perm = type === "customer" ? "customers.manage" : type === "payment" ? "payments.verify" : type === "waitlist" ? "waitlist.manage" : "bookings.manage";
     const admin = await authorize(perm);
     await addNote(admin, type, uuid.parse(fd.get("entity_id")), String(fd.get("body") ?? ""));
     return null;

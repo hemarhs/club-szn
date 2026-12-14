@@ -331,3 +331,7 @@ In a disposable database, use two test Super Admin accounts. Confirm each
 can update a test event manager, and that neither can disable their own
 access. If each updates the other's role at the same time, at least one
 active Super Admin must remain. Check the activity log for the saved change.
+
+Open a test payment as a payment verifier and add a note. A second staff
+account with only payments.view should see the note without an editor.
+Payment notes require payments.verify, the payment write permission.

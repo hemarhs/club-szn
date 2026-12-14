@@ -189,11 +189,13 @@ export default async function PaymentDetail({ params }: { params: Promise<{ id: 
             </dl>
           </Panel>
           <Panel title="Internal notes">
-            <ActionForm action={addNoteAction} submitLabel="Add note" reset>
-              <input type="hidden" name="entity_type" value="payment" />
-              <input type="hidden" name="entity_id" value={p.id} />
-              <textarea className={s.input} name="body" required maxLength={4000} aria-label="Note" />
-            </ActionForm>
+            {canVerify && (
+              <ActionForm action={addNoteAction} submitLabel="Add note" reset>
+                <input type="hidden" name="entity_type" value="payment" />
+                <input type="hidden" name="entity_id" value={p.id} />
+                <textarea className={s.input} name="body" required maxLength={4000} aria-label="Note" />
+              </ActionForm>
+            )}
             {notes.map((n) => (
               <div key={n.id} style={{ borderTop: "1px solid var(--a-line)", paddingTop: 10 }}>
                 <p style={{ whiteSpace: "pre-wrap" }}>{n.body}</p>
