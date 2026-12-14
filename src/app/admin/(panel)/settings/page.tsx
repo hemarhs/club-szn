@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { signingConfigured, cronConfigured } from "@/server/production-config";
 import { requirePage } from "@/server/auth";
 import { db } from "@/server/db";
 import { getSetting, paymentReady } from "@/server/settings";
@@ -261,8 +262,8 @@ async function SystemTab() {
     ["File storage", driver === "supabase", driver === "supabase" ? "Supabase Storage" : driver === "local" ? "Local disk (development only — set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for production)" : "Not configured"],
     ["Email (Gmail)", emailConfigured(), emailConfigured() ? "Configured" : "Set GMAIL_USER and GMAIL_APP_PASSWORD to enable checkout codes and ticket emails."],
     ["WhatsApp", false, "Not connected. Needs a Meta WhatsApp Business account with approved message templates."],
-    ["Ticket signing secret", Boolean(process.env.TICKET_SIGNING_SECRET && process.env.TICKET_SIGNING_SECRET.length >= 32), process.env.TICKET_SIGNING_SECRET ? "Set" : "Missing — required in production"],
-    ["Expiry job", Boolean(process.env.CRON_SECRET), process.env.CRON_SECRET ? "CRON_SECRET set (Vercel Cron calls /api/cron/expire)" : "Set CRON_SECRET. Holds still expire on every page view, the job just makes it punctual."],
+    ["Ticket signing secret", signingConfigured(), signingConfigured() ? "Set" : "Missing or invalid — required in production"],
+    ["Expiry job", cronConfigured(), cronConfigured() ? "CRON_SECRET set (Vercel Cron calls /api/cron/expire)" : "Set CRON_SECRET. Holds still expire on every page view, the job just makes it punctual."],
   ];
   return (
     <div className={s.cols2}>

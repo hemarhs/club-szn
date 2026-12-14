@@ -7,6 +7,7 @@ import { registerHooks } from "node:module";
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (specifier === "server-only") return { shortCircuit: true, url: "data:text/javascript,export {}" };
+    if (specifier === "./production-config") return next("./production-config.ts", context);
     return next(specifier, context);
   },
 });

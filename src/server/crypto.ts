@@ -1,4 +1,5 @@
 import "server-only";
+import { signingConfigured } from "./production-config";
 import crypto from "node:crypto";
 import { promisify } from "node:util";
 
@@ -66,7 +67,7 @@ export function randomCode(length: number) {
 
 function ticketSecret() {
   const s = process.env.TICKET_SIGNING_SECRET;
-  if (!s || s.length < 32) {
+  if (!s || !signingConfigured()) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("TICKET_SIGNING_SECRET must be set (32+ characters) in production");
     }

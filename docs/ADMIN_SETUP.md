@@ -335,3 +335,12 @@ active Super Admin must remain. Check the activity log for the saved change.
 Open a test payment as a payment verifier and add a note. A second staff
 account with only payments.view should see the note without an editor.
 Payment notes require payments.verify, the payment write permission.
+
+### Production configuration checks
+
+Use a random database password of at least 12 characters, a separate random
+signing secret of at least 32 characters and a random cron secret of at least
+16 characters. Production rejects obvious placeholders and credentials with
+fewer than eight distinct characters. Each affected operation stops when its
+required credential is unavailable. A format check cannot measure randomness.
+Never rotate a working ticket secret without planning how to handle old links.
