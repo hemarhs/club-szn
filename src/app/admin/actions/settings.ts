@@ -190,6 +190,13 @@ export async function updateAdminAction(fd: FormData): Promise<ActionResult<null
     const extra = fd.getAll("extra").map(String).filter((p) => (GRANTABLE as string[]).includes(p));
     const { ip } = await requestMeta();
     await db().begin(async (tx) => {
+      // Serialize changes to the active Super Admin set in a stable order.
+      // Recheck the actor in case their access changed while waiting.
+      const supervisors = await tx<{ id: string }[]>`
+        select id from admin_users where role = 'super_admin' and status = 'active' order by id for update`;
+      if (!supervisors.some((row) => row.id === admin.id)) {
+        throw new UserError("Your role doesn't allow this action.", "forbidden");
+      }
       const [before] = await tx<{ email: string; role: string; status: string; extra_permissions: string[] }[]>`
         select email, role, status, extra_permissions from admin_users where id = ${id} for update`;
       if (!before) throw new UserError("Admin not found.", "not-found");
@@ -197,8 +204,7 @@ export async function updateAdminAction(fd: FormData): Promise<ActionResult<null
         throw new UserError("You can't remove your own Super Admin access or disable yourself.", "self");
       }
       if (before.role === "super_admin" && (role !== "super_admin" || status !== "active")) {
-        const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from admin_users where role = 'super_admin' and status = 'active' and id <> ${id}`;
-        if (n === 0) throw new UserError("There must always be at least one active Super Admin.", "last-super");
+        if (!supervisors.some((row) => row.id !== id)) throw new UserError("There must always be at least one active Super Admin.", "last-super");
       }
       await tx`update admin_users set role = ${role}, status = ${status}, extra_permissions = ${role === "super_admin" ? [] : extra}::text[], updated_at = now() where id = ${id}`;
       if (status === "disabled") await tx`update admin_sessions set revoked_at = now() where admin_id = ${id} and revoked_at is null`;

@@ -324,3 +324,10 @@ enabling enforcement in production. To return to reporting, remove the setting
 and redeploy. Keep HTML dynamic so framework scripts and the response policy
 share the same per-request nonce. HSTS covers subdomains, so serve them all
 over HTTPS before using a custom domain.
+
+### Local permission checks
+
+In a disposable database, use two test Super Admin accounts. Confirm each
+can update a test event manager, and that neither can disable their own
+access. If each updates the other's role at the same time, at least one
+active Super Admin must remain. Check the activity log for the saved change.
