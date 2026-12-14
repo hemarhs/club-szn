@@ -230,6 +230,27 @@ try {
     }
   });
 
+  await step("Password recovery returns the same acknowledgement for either address", async () => {
+    const acknowledgements = [];
+    const timings = [];
+    for (const email of [`absent-${run}@test.local`, ADMIN_EMAIL]) {
+      await cp.goto(BASE + "/admin/forgot-password");
+      await cp.fill('input[name="email"]', email);
+      const started = Date.now();
+      await cp.getByRole("button", { name: "Send reset link" }).click();
+      const status = cp.getByText(/If that email belongs to an active admin/);
+      await status.waitFor();
+      timings.push(Date.now() - started);
+      acknowledgements.push(await status.innerText());
+    }
+    eq(acknowledgements[0], acknowledgements[1], "same reset response");
+    console.log("  Reset acknowledgement times in ms (unknown, active)", timings);
+    for (let i = 0; i < 80 && !mailbox(ADMIN_EMAIL).length; i++)
+      await cp.waitForTimeout(100);
+    assert(mailbox(ADMIN_EMAIL).length > 0, "reset email reached the test mailbox");
+    eq(mailbox(`absent-${run}@test.local`).length, 0, "no email for unknown address");
+  });
+
   await step("01 Admin routes are protected; wrong password is refused", async () => {
     const r = await fetch(`${BASE}/admin/bookings`, { redirect: "manual" });
     assert([302, 303, 307, 308].includes(r.status), `expected redirect, got ${r.status}`);

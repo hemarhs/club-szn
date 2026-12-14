@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/server/db";
@@ -63,22 +64,29 @@ export async function forgotPasswordAction(fd: FormData): Promise<ActionResult<n
     if (!(await rateLimit(`forgot:${ip}`, 5, 900)).allowed) {
       throw new UserError("Too many requests. Wait 15 minutes and try again.", "rate-limited");
     }
-    const sql = db();
-    const [a] = await sql<{ id: string; name: string; email: string }[]>`
-      select id, name, email from admin_users where lower(email) = ${email} and status = 'active'`;
-    if (a) {
-      const url = await createResetToken(a.id, null);
-      const [tpl] = await sql<{ subject: string; body: string }[]>`select subject, body from notification_templates where key = 'password_reset'`;
-      const r = await sendDirectEmail(a.email, render(tpl.subject, {}), render(tpl.body, { adminName: a.name, resetUrl: url }));
-      await audit(sql, { id: a.id, email: a.email }, {
-        action: "auth.reset_requested",
-        entityType: "admin_user",
-        entityId: a.id,
-        summary: r.ok ? "Reset email sent" : `Reset email NOT sent: ${r.error}`,
-        ip,
-      });
-      if (!r.ok) console.error(`[auth] password reset email for ${a.email} not sent: ${r.error}`);
-    }
+    // Keep lookup, delivery and audit work outside the response for every address.
+    after(async () => {
+      try {
+        const sql = db();
+        const [a] = await sql<{ id: string; name: string; email: string }[]>`
+          select id, name, email from admin_users where lower(email) = ${email} and status = 'active'`;
+        if (a) {
+          const url = await createResetToken(a.id, null);
+          const [tpl] = await sql<{ subject: string; body: string }[]>`select subject, body from notification_templates where key = 'password_reset'`;
+          const r = await sendDirectEmail(a.email, render(tpl.subject, {}), render(tpl.body, { adminName: a.name, resetUrl: url }));
+          await audit(sql, { id: a.id, email: a.email }, {
+            action: "auth.reset_requested",
+            entityType: "admin_user",
+            entityId: a.id,
+            summary: r.ok ? "Reset email sent" : `Reset email NOT sent: ${r.error}`,
+            ip,
+          });
+          if (!r.ok) console.error("[auth] password reset email not sent");
+        }
+      } catch {
+        console.error("[auth] password reset request could not be processed");
+      }
+    });
     return null;
   }, "If that email belongs to an active admin, a reset link is on its way. If email isn't set up yet, ask a Super Admin for a reset link.");
 }
