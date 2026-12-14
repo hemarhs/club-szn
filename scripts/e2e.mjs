@@ -212,6 +212,20 @@ try {
     assert(ap.url().includes("/admin/login"), "should stay on login");
   });
 
+  await step("Admin throttling is scoped to the email and address", async () => {
+    const hash = crypto.createHash("sha256").update(ADMIN_EMAIL.trim().toLowerCase()).digest("hex");
+    const [pair] = await sql`select key from rate_limits where key like ${"login-pair:%:" + hash}`;
+    assert(pair, "missing scoped limit");
+    await sql`update rate_limits set count = 8 where key = ${pair.key}`;
+    await login(ap, ADMIN_EMAIL, ADMIN_PASSWORD);
+    await ap.getByText(/too many sign-in attempts/i).first().waitFor({ timeout: 8000 });
+    const [user] = await sql`select locked_until, failed_attempts from admin_users where lower(email) = ${ADMIN_EMAIL.toLowerCase()}`;
+    assert(!user.locked_until && !user.failed_attempts, "account should remain unlocked");
+    const [global] = await sql`select count from rate_limits where key = ${"login-email:" + hash}`;
+    eq(global.count, 1, "blocked pair must not deplete global allowance");
+    await sql`update rate_limits set window_start = now() - interval '16 minutes' where key = ${pair.key}`;
+  });
+
   await step("02 Admin signs in and sees the overview", async () => {
     await login(ap, ADMIN_EMAIL, ADMIN_PASSWORD);
     await ap.waitForURL(`${BASE}/admin`, { timeout: 20000 });
